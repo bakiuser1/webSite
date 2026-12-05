@@ -1,0 +1,26 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: website-auth
+  datasource:
+    # 连本地 Docker 里的 MySQL（root/root 是之前 compose 起的）；库名 website 需要先建
+    url: jdbc:mysql://localhost:3307/website?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      # 开发期自动建表；上线改成 validate 并用迁移脚本（Flyway/Liquibase）
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+auth:
+  token:
+    ttl: 86400000   # 登录凭证有效期（毫秒）

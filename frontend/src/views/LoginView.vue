@@ -1,0 +1,134 @@
+<template>
+  <div class="login-page">
+    <div class="card">
+      <h2>登录</h2>
+      <form @submit.prevent="onSubmit">
+        <input
+          v-model="form.username"
+          type="text"
+          placeholder="用户名"
+          autocomplete="username"
+        />
+        <input
+          v-model="form.password"
+          type="password"
+          placeholder="密码"
+          autocomplete="current-password"
+        />
+        <button type="submit" :disabled="loading">
+          {{ loading ? '登录中…' : '登录' }}
+        </button>
+      </form>
+      <p v-if="error" class="err">{{ error }}</p>
+      <p class="tip">
+        没有账号？<router-link to="/register">注册</router-link>
+        · <router-link to="/">返回首页</router-link>
+      </p>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { login } from '../api/auth'
+import { useUserStore } from '../stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
+
+const form = reactive({ username: '', password: '' })
+const loading = ref(false)
+const error = ref('')
+
+async function onSubmit() {
+  if (!form.username || !form.password) {
+    error.value = '请输入用户名和密码'
+    return
+  }
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await login({ username: form.username, password: form.password })
+    userStore.setLogin(res.data.token, res.data.user.username, res.data.user.avatarUrl)
+    router.push('/')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    loading.value = false
+  }
+}
+</script>
+
+<style scoped>
+.login-page {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #eef2f7;
+}
+
+.card {
+  width: 360px;
+  padding: 36px 32px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.card h2 {
+  margin-bottom: 24px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.card form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.card input {
+  padding: 12px 14px;
+  border: 1px solid #d0d5dc;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.card button {
+  margin-top: 4px;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: #3b82f6;
+  color: #ffffff;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.card button:disabled {
+  background: #a8c4f2;
+  cursor: not-allowed;
+}
+
+.err {
+  margin-top: 12px;
+  color: #d64545;
+  font-size: 14px;
+  text-align: center;
+}
+
+.tip {
+  margin-top: 16px;
+  font-size: 14px;
+  color: #7a828f;
+  text-align: center;
+}
+
+.tip a {
+  color: #3b82f6;
+  text-decoration: none;
+}
+</style>

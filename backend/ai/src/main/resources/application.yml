@@ -1,0 +1,38 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: website-ai
+  datasource:
+    url: jdbc:mysql://localhost:3307/website?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 320MB   # 10 个文件 × 30MB 的余量
+  elasticsearch:
+    # WSL Docker 里的 ES 单节点（见 ~/infra/middleware/docker-compose.yml），只用于对话全文检索
+    uris: http://localhost:9200
+    # 连接与读取超时要短：ES 写入走异步线程，不可用时快速失败即可，不能拖住索引队列
+    connection-timeout: 2s
+    socket-timeout: 10s
+
+ai:
+  # API Key 加密密钥；生产务必用环境变量覆盖
+  encrypt-key: "website-ai-dev-encrypt-key-change-in-production"
+
+search:
+  index-name: ai-conversation
+
+minio:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket: ai-files

@@ -1,0 +1,41 @@
+server:
+  port: 8080
+
+gateway:
+  auth:
+    # 允许的前端源；鉴权过滤器直接写回的 401 响应也要带跨域头，否则浏览器会拦掉它，
+    # 前端读不到 401 就无法自动登出。下面的 globalcors 复用这同一个值。
+    allowed-origins: "http://localhost:5173"
+
+spring:
+  application:
+    name: website-gateway
+  cloud:
+    gateway:
+      # 跨域配置（前端开发用 Vite 代理时其实走同源，这里兜底直连场景）
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: ${gateway.auth.allowed-origins}
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: true
+      routes:
+        # 登录模块：所有 /api/v1/auth/** 转到 auth 服务
+        # 第一阶段直接写死地址；后续接注册中心后改成 lb://website-auth
+        - id: auth
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/v1/auth/**
+        - id: file
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/v1/file/**
+        - id: ai
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/v1/ai/**
+  data:
+    redis:
+      host: localhost
+      port: 6379

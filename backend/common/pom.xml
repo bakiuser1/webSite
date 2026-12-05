@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.website</groupId>
+        <artifactId>website-backend</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>website-common</artifactId>
+    <name>website-common</name>
+    <description>公共模块：统一响应、业务异常、共享实体、DTO、JWT 工具（保持对 Spring 无依赖）</description>
+
+    <dependencies>
+        <!-- JSON 注解：实体序列化时用 @JsonIgnore 排除敏感字段 -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-annotations</artifactId>
+        </dependency>
+
+        <!-- JPA 注解（实体类用）；运行时由 auth 模块的 data-jpa 提供 -->
+        <dependency>
+            <groupId>jakarta.persistence</groupId>
+            <artifactId>jakarta.persistence-api</artifactId>
+        </dependency>
+
+        <!-- 参数校验注解（DTO 用）；运行时由 auth 模块的 starter-validation 提供 -->
+        <dependency>
+            <groupId>jakarta.validation</groupId>
+            <artifactId>jakarta.validation-api</artifactId>
+        </dependency>
+    </dependencies>
+</project>
