@@ -1,4 +1,4 @@
-import http, { ApiResult, handleUnauthorized } from './http'
+import http, { API_BASE_URL, ApiResult, handleUnauthorized } from './http'
 
 export interface ModelConfigVO {
   id: number
@@ -90,7 +90,7 @@ export async function streamChat(
   onChunk: (text: string) => void,
 ): Promise<void> {
   const token = localStorage.getItem('token') || ''
-  const resp = await fetch('http://localhost:8080/api/v1/ai/chat/stream', {
+  const resp = await fetch(`${API_BASE_URL}/ai/chat/stream`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify(p),

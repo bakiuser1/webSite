@@ -30,3 +30,7 @@ export function login(params: LoginParams): Promise<ApiResult<LoginResponse>> {
 export function register(params: RegisterParams): Promise<ApiResult<UserVO>> {
   return http.post('/auth/register', params) as unknown as Promise<ApiResult<UserVO>>
 }
+
+export function logout(): Promise<ApiResult<void>> {
+  return http.post('/auth/logout') as unknown as Promise<ApiResult<void>>
+}

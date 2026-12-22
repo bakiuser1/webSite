@@ -12,7 +12,7 @@
 
     <artifactId>website-common</artifactId>
     <name>website-common</name>
-    <description>公共模块：统一响应、业务异常、共享实体、DTO、JWT 工具（保持对 Spring 无依赖）</description>
+    <description>公共模块：统一响应、业务异常、共享实体、DTO、RSA 工具（保持对 Spring 无依赖）</description>
 
     <dependencies>
         <!-- JSON 注解：实体序列化时用 @JsonIgnore 排除敏感字段 -->

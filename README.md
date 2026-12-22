@@ -1,6 +1,6 @@
 # 我的网站
 
-第一阶段：网关 + 登录 + 前端入口。前后端分离，后端为 Spring Cloud 多模块工程。
+这是一个前后端分离的个人网站，当前包含登录、个人中心、工具、AI 助手和笔记模块；后端采用 Spring Cloud 多模块工程。
 
 ## 项目结构
 
@@ -19,8 +19,9 @@ webSite/
 │   │   └── ... filter/AuthGlobalFilter.java（登录凭证校验过滤器，读 Redis）
 │   ├── auth/                # 登录 + 个人中心模块（Spring Boot + JPA，端口 8081）
 │   │   └── ... controller/AuthController.java（/login、/register、/me、/change-password、/avatar）
-│   └── file/                # 图床模块（Spring Boot + MinIO，端口 8082）
-│       └── ... controller/FileController.java（/api/v1/file/upload）
+│   ├── file/                # 图床模块（Spring Boot + MinIO，端口 8082）
+│   │   └── ... controller/FileController.java（/api/v1/file/upload）
+│   └── ai/                  # AI 助手 + 笔记模块（Spring AI / JPA / Elasticsearch，端口 8083）
 └── frontend/                # Vue3 + Vite + TS + Pinia + Router + axios（端口 5173）
     └── src/
         ├── views/           # HomeView、LoginView、RegisterView、ProfileView（个人中心）
@@ -32,14 +33,15 @@ webSite/
 ## 技术栈与版本
 
 - Java 25、Spring Boot 3.5.6、Spring Cloud 2025.0.1、Spring Cloud Gateway
-- Spring Data JPA + MySQL 8、Redis（登录凭证存储）、RSA 加密 + BCrypt 密码加密、MinIO（图床）
+- Spring Data JPA + MySQL 8、Redis（登录凭证存储）、RSA 加密 + BCrypt 密码加密、MinIO（图床与 AI 文件）
+- Spring AI（OpenAI 兼容协议）+ Elasticsearch（对话检索）
 - Vue 3 + Vite 6 + TypeScript + Pinia + Vue Router + axios
 
 > 依赖版本统一在 `backend/pom.xml` 的 `<dependencyManagement>` 里管理，子模块不写版本号。
 
 ## 环境要求
 
-- JDK 25（`D:\App\java\java25`）、Maven 3.9+、Node 18+、MySQL 8（本地 Docker 即可）
+- JDK 25（`D:\App\java\java25`）、Maven 3.9+、Node 18+、MySQL 8、Redis、Elasticsearch（Docker）、MinIO（Windows 二进制）
 
 ## 启动步骤
 
@@ -52,7 +54,7 @@ docker exec mysql mysql -uroot -proot \
   -e "CREATE DATABASE IF NOT EXISTS website DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ```
 
-### 2. 启动后端（两个模块分别起）
+### 2. 启动后端（按模块分别启动）
 
 ```bash
 cd backend
@@ -65,7 +67,19 @@ mvn -pl auth spring-boot:run
 
 # 另开终端，起 gateway（8080）
 mvn -pl gateway spring-boot:run
+
+# file（8082）和 ai（8083）也分别启动；或先打包后使用 scripts/start-all.ps1
 ```
+
+如果各模块 jar 已经准备好，推荐直接使用 PowerShell 一键启动：
+
+```powershell
+cd D:\workBuddyCache\webSite\backend
+mvn clean install -DskipTests
+powershell -ExecutionPolicy Bypass -File D:\workBuddyCache\webSite\scripts\start-all.ps1
+```
+
+`start-all.ps1` 会复用已经监听的 MySQL、Redis、Elasticsearch 和 MinIO，不会重复启动它们。
 
 > 注意：Maven 默认用 `JAVA_HOME`。你机器上 `JAVA_HOME` 指向 Java 8，需临时切到 25：
 > `export JAVA_HOME=/mnt/d/App/java/java25`（WSL）或 PowerShell `$env:JAVA_HOME='D:\App\java\java25'`。
@@ -109,15 +123,18 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 |---|---|---|---|
 | POST | `/api/v1/auth/register` | 注册 | 否 |
 | POST | `/api/v1/auth/login` | 登录，返回登录凭证（RSA 加密的用户信息） | 否 |
+| POST | `/api/v1/auth/logout` | 注销当前登录凭证 | 是 |
 | POST | `/api/v1/auth/refresh` | 刷新令牌（预留） | 否 |
 | GET | `/api/v1/auth/me` | 当前用户资料 | 是 |
 | POST | `/api/v1/auth/change-password` | 修改密码 | 是 |
 | POST | `/api/v1/auth/avatar` | 更新头像 URL | 是 |
 | POST | `/api/v1/file/upload` | 上传图片（图床），multipart | 是 |
 
+AI 模块接口统一以 `/api/v1/ai` 开头，包含模型配置、会话与流式聊天、附件、文件生成、笔记/分组、笔记提炼和对话重建索引。
+
 统一响应结构：`{ "code": 0, "message": "成功", "data": { ... } }`，`code != 0` 即为失败。
 
-认证方案：登录时把用户实体序列化后经 **RSA 加密**得到登录凭证（token），并以 `token → 用户JSON` 存入 **Redis**（TTL 24h）；网关的 `AuthGlobalFilter` 对白名单之外的所有路径从 Redis 读取并校验凭证，命中后把 `X-User-Id`、`X-User-Name` 透传给下游。
+认证方案：登录时把用户实体序列化后经 **RSA 加密**得到登录凭证（token），并以 `token → 用户JSON` 存入 **Redis**（TTL 24h）；网关的 `AuthGlobalFilter` 对白名单之外的所有路径从 Redis 读取并校验凭证，命中后把 `X-User-Id`、`X-User-Name` 透传给下游。注销接口会删除 Redis 中的当前凭证。
 
 图床方案：`file` 模块用 MinIO 存储图片，`/api/v1/file/upload` 上传后返回可公开访问的 URL；头像上传走「前端 → file 拿 URL → auth 存 URL」两步。
 
@@ -125,10 +142,12 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 
 | 项 | 位置 | 说明 |
 |---|---|---|
-| 端口 | `gateway` 8080 / `auth` 8081 / `file` 8082 / `frontend` 5173 | 各自 `application.yml` / `vite.config.ts` |
+| 端口 | `gateway` 8080 / `auth` 8081 / `file` 8082 / `ai` 8083 / `frontend` 5173 | 各自 `application.yml` / `vite.config.ts` |
 | 数据库 | `auth` 的 `spring.datasource` | 默认 `root/root`，库 `website`；**端口 3307**（本机原生 MySQL 占用 3306） |
 | Redis | `spring.data.redis`（gateway 与 auth 连同一个实例） | 登录凭证存储，默认 `localhost:6379` |
 | MinIO | `file` 的 `minio.*` 配置 | 默认 `localhost:9000`，账号 `minioadmin/minioadmin`，桶 `website`（公共读）；**以 Windows 二进制运行**（Docker 镜像源拉不到，二进制位于 `D:\Applications\minio\minio.exe`，数据在 `D:\minio-data`） |
+| AI 文件存储 | `ai` 的 `minio.*` 配置 | 默认使用 MinIO 的 `ai-files` 桶 |
+| Elasticsearch | `ai` 的 `spring.elasticsearch.uris` | 默认 `http://localhost:9200`，用于对话全文检索 |
 | 凭证有效期 | `auth.token.ttl` | 默认 24h（毫秒）；RSA 密钥每次启动生成 |
 | 建表 | `ddl-auto: update` | 仅开发期；上线改 `validate` + Flyway/Liquibase |
 
@@ -136,7 +155,6 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 
 - 接入注册中心（Nacos），网关路由从写死 `uri` 改为 `lb://website-auth`
 - `/api/v1/auth/refresh` 的刷新令牌逻辑（access + refresh 双令牌）
-- `/api/v1/auth/logout` 注销接口（删 Redis 凭证）
 
 ## 常见问题
 

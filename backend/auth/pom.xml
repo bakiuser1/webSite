@@ -12,7 +12,7 @@
 
     <artifactId>website-auth</artifactId>
     <name>website-auth</name>
-    <description>登录模块：登录/注册、JWT 签发、MySQL 存储</description>
+    <description>登录模块：登录/注册、Redis 登录凭证、MySQL 存储</description>
 
     <dependencies>
         <dependency>

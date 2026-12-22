@@ -11,7 +11,9 @@ import com.website.common.exception.BizException;
 import com.website.common.result.Result;
 import com.website.common.result.ResultCode;
 import com.website.auth.service.AuthService;
+import com.website.auth.service.AuthTokenService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,9 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final AuthTokenService authTokenService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, AuthTokenService authTokenService) {
         this.authService = authService;
+        this.authTokenService = authTokenService;
     }
 
     /** 登录 */
@@ -43,6 +47,16 @@ public class AuthController {
     @PostMapping("/register")
     public Result<UserVO> register(@Valid @RequestBody RegisterRequest request) {
         return Result.ok(authService.register(request));
+    }
+
+    /** 注销当前登录凭证 */
+    @PostMapping("/logout")
+    public Result<Void> logout(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        String token = requireToken(authorization);
+        // 网关已经校验过凭证；这里再校验一次，保证直连 auth 服务时也不会无条件返回成功。
+        authTokenService.validate(token);
+        authTokenService.logout(token);
+        return Result.ok();
     }
 
     /** 当前用户资料 */
@@ -79,5 +93,16 @@ public class AuthController {
             throw new BizException(ResultCode.UNAUTHORIZED);
         }
         return userId;
+    }
+
+    private String requireToken(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new BizException(ResultCode.UNAUTHORIZED);
+        }
+        String token = authorization.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) {
+            throw new BizException(ResultCode.UNAUTHORIZED);
+        }
+        return token;
     }
 }

@@ -9,9 +9,11 @@ export interface ApiResult<T = unknown> {
   data: T
 }
 
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1').replace(/\/$/, '')
+
 const http = axios.create({
   // 直连网关（8080），走 CORS；绕开 vite 代理（Node22 与 Netty 的 chunked 响应存在 "Data after Connection: close" 兼容问题）
-  baseURL: 'http://localhost:8080/api/v1',
+  baseURL: API_BASE_URL,
   timeout: 10000,
 })
 

@@ -132,7 +132,7 @@ import {
   listModelConfigs, ModelConfigVO, listConversations, ConversationVO, createConversation,
   listMessages, deleteConversation, uploadAttachments, AttachmentVO, generateFile, streamChat,
 } from '../api/ai'
-import { handleUnauthorized } from '../api/http'
+import { API_BASE_URL, handleUnauthorized } from '../api/http'
 import BackHomeButton from '../components/BackHomeButton.vue'
 
 interface ChatMsg {
@@ -323,7 +323,7 @@ async function onGenerateFile() {
 async function download(a: AttachmentVO) {
   const token = localStorage.getItem('token') || ''
   try {
-    const resp = await fetch(`http://localhost:8080/api/v1/ai/attachments/${a.id}/download`, {
+    const resp = await fetch(`${API_BASE_URL}/ai/attachments/${a.id}/download`, {
       headers: { Authorization: `Bearer ${token}` },
     })
     if (resp.status === 401) {

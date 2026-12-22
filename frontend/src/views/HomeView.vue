@@ -26,7 +26,9 @@
           <img v-if="userStore.avatarUrl" :src="userStore.avatarUrl" class="avatar" alt="头像" />
           <span class="welcome">你好，{{ userStore.username }}</span>
           <router-link class="nav-link" to="/profile">个人中心</router-link>
-          <button class="btn btn-login" @click="onLogout">退出</button>
+          <button class="btn btn-login" :disabled="loggingOut" @click="onLogout">
+            {{ loggingOut ? '退出中…' : '退出' }}
+          </button>
         </template>
         <button v-else class="btn btn-login" @click="goLogin">登录</button>
       </div>
@@ -40,11 +42,14 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { logout as logoutRequest } from '../api/auth'
 import { useUserStore } from '../stores/user'
 
 const router = useRouter()
 const userStore = useUserStore()
+const loggingOut = ref(false)
 
 // 其他模块入口占位；后续每上线一个模块，把这里的文字换成 router-link
 const modules = ['关于']
@@ -53,8 +58,18 @@ function goLogin() {
   router.push('/login')
 }
 
-function onLogout() {
-  userStore.logout()
+async function onLogout() {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
+    await logoutRequest()
+  } catch {
+    // 即使服务端暂时不可用，也要清除当前浏览器的登录态。
+  } finally {
+    userStore.logout()
+    loggingOut.value = false
+    await router.replace('/')
+  }
 }
 </script>
 

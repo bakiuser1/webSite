@@ -51,7 +51,9 @@ async function onSubmit() {
   try {
     const res = await login({ username: form.username, password: form.password })
     userStore.setLogin(res.data.token, res.data.user.username, res.data.user.avatarUrl)
-    router.push('/')
+    const redirect = router.currentRoute.value.query.redirect
+    const target = typeof redirect === 'string' && redirect.startsWith('/') ? redirect : '/'
+    router.replace(target)
   } catch (e) {
     error.value = (e as Error).message
   } finally {
