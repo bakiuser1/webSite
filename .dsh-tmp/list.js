@@ -1,0 +1,11 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const base = process.env.DSH_INSTALL_DIR
+const pkg = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8'))
+console.log('CLI', pkg.name, pkg.version)
+const docs = path.join(base, 'docs', 'user')
+console.log('--- docs/user ---')
+for (const e of fs.readdirSync(docs)) console.log(e)
+const pkgs = path.join(base, '..')
+console.log('--- @deepseek-ai packages ---')
+for (const e of fs.readdirSync(pkgs)) console.log(e)
