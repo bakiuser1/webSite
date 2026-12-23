@@ -1,13 +1,19 @@
 <template>
   <div class="time-tool">
+    <div class="tool-heading">
+      <div>
+        <h2>时间计算器</h2>
+        <p>按本地时区计算时间偏移，转换日期时间和时间戳</p>
+      </div>
+    </div>
     <!-- 时间加减 -->
     <section class="panel">
       <h3>时间加减</h3>
 
       <div class="field">
-        <label>基准时间</label>
+        <label for="base-time">基准时间</label>
         <div class="row">
-          <input v-model="baseTime" placeholder="yyyy-MM-dd HH:mm:ss" />
+          <input id="base-time" v-model="baseTime" placeholder="yyyy-MM-dd HH:mm:ss" />
           <button class="btn" @click="fillNow">现在</button>
         </div>
       </div>
@@ -15,13 +21,13 @@
       <div class="field">
         <label>偏移量</label>
         <div class="offset-row">
-          <select v-model="sign">
+          <select v-model="sign" aria-label="加减">
             <option value="1">加</option>
             <option value="-1">减</option>
           </select>
-          <input v-model.number="offH" type="number" min="0" /> 时
-          <input v-model.number="offM" type="number" min="0" /> 分
-          <input v-model.number="offS" type="number" min="0" /> 秒
+          <input v-model.number="offH" type="number" min="0" aria-label="时" /> 时
+          <input v-model.number="offM" type="number" min="0" aria-label="分" /> 分
+          <input v-model.number="offS" type="number" min="0" aria-label="秒" /> 秒
         </div>
       </div>
 
@@ -41,9 +47,9 @@
       <h3>时间戳互转</h3>
 
       <div class="field field-col">
-        <label>时间 → 时间戳</label>
+        <label for="ts-time">时间 → 时间戳</label>
         <div class="row">
-          <input v-model="tsInputTime" placeholder="yyyy-MM-dd HH:mm:ss" />
+          <input id="ts-time" v-model="tsInputTime" placeholder="yyyy-MM-dd HH:mm:ss" />
           <button class="btn-primary" @click="toTimestamp">转换</button>
         </div>
         <div v-if="tsResult" class="result-box">
@@ -55,9 +61,9 @@
       </div>
 
       <div class="field field-col">
-        <label>时间戳 → 时间</label>
+        <label for="timestamp">时间戳 → 时间</label>
         <div class="row">
-          <input v-model="tsInput" placeholder="秒(10位)或毫秒(13位)" />
+          <input id="timestamp" v-model="tsInput" placeholder="秒(10位)或毫秒(13位)" />
           <button class="btn-primary" @click="toDateTime">转换</button>
         </div>
         <div v-if="dtResult" class="result-box">
@@ -155,16 +161,17 @@ function toDateTime() {
 
 <style scoped>
 .time-tool {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
+.tool-heading { grid-column: 1 / -1; margin: 0; }
+
 .panel {
-  background: #ffffff;
-  border-radius: 14px;
-  padding: 24px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  border: 1px solid #d9e1ec;
+  border-radius: 12px;
+  padding: 20px;
 }
 
 .panel h3 {
@@ -210,7 +217,6 @@ function toDateTime() {
   gap: 8px;
   font-size: 14px;
   color: #5c6370;
-  flex-wrap: wrap;
 }
 
 .offset-row select {
@@ -223,6 +229,7 @@ function toDateTime() {
 
 .offset-row input {
   width: 72px;
+  min-width: 0;
   padding: 9px 10px;
   border: 1px solid #d0d5dc;
   border-radius: 8px;
@@ -286,9 +293,13 @@ function toDateTime() {
   font-size: 14px;
 }
 
-@media (max-width: 640px) {
-  .row {
-    flex-direction: column;
-  }
+@media (max-width: 900px) {
+  .time-tool { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .panel { padding: 14px 0 0; border-width: 1px 0 0; border-radius: 0; }
+  .offset-row { gap: 4px; }
+  .offset-row input, .offset-row select { padding-inline: 2px; }
+  .btn, .btn-primary, .row input { padding-inline: 10px; }
 }
 </style>

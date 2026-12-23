@@ -1,16 +1,22 @@
 <template>
   <div class="cron-tool">
     <!-- 模式切换 -->
-    <div class="mode-switch">
-      <button :class="{ active: mode === 'toText' }" @click="mode = 'toText'">表达式 → 描述</button>
-      <button :class="{ active: mode === 'toCron' }" @click="mode = 'toCron'">配置 → 表达式</button>
+    <div class="tool-heading">
+      <div>
+        <h2>Cron 转换工具</h2>
+        <p>解读 5 段或 6 段表达式，也可按执行频率生成表达式</p>
+      </div>
+      <div class="tool-switch" role="group" aria-label="转换方式">
+        <button :aria-pressed="mode === 'toText'" @click="mode = 'toText'">表达式 → 描述</button>
+        <button :aria-pressed="mode === 'toCron'" @click="mode = 'toCron'">配置 → 表达式</button>
+      </div>
     </div>
 
     <!-- 模式一：Cron → 可读描述 -->
     <section v-if="mode === 'toText'" class="panel">
-      <label class="panel-label">Cron 表达式</label>
+      <label class="panel-label" for="cron-input">Cron 表达式</label>
       <div class="row">
-        <input v-model="exprInput" placeholder="例如：0 30 9 * * MON-FRI" @keyup.enter="parseCron" />
+        <input id="cron-input" v-model="exprInput" placeholder="例如：0 30 9 * * MON-FRI" @keyup.enter="parseCron" />
         <button class="btn-primary" @click="parseCron">转换</button>
       </div>
       <div class="examples">
@@ -28,8 +34,8 @@
     <!-- 模式二：配置 → Cron -->
     <section v-else class="panel">
       <div class="field">
-        <label>执行频率</label>
-        <select v-model="cfg.freq">
+        <label for="cron-frequency">执行频率</label>
+        <select id="cron-frequency" v-model="cfg.freq">
           <option v-for="(label, val) in freqOptions" :key="val" :value="val">{{ label }}</option>
         </select>
       </div>
@@ -37,9 +43,9 @@
       <div v-if="showTime" class="field">
         <label>执行时间</label>
         <div class="time-grid">
-          <input v-model.number="cfg.hour" type="number" min="0" max="23" /> 时
-          <input v-model.number="cfg.minute" type="number" min="0" max="59" /> 分
-          <input v-model.number="cfg.second" type="number" min="0" max="59" /> 秒
+          <input v-model.number="cfg.hour" type="number" min="0" max="23" aria-label="时" /> 时
+          <input v-model.number="cfg.minute" type="number" min="0" max="59" aria-label="分" /> 分
+          <input v-model.number="cfg.second" type="number" min="0" max="59" aria-label="秒" /> 秒
         </div>
       </div>
 
@@ -57,8 +63,8 @@
       </div>
 
       <div v-if="cfg.freq === 'month'" class="field">
-        <label>每月几号</label>
-        <input v-model.number="cfg.day" type="number" min="1" max="31" class="narrow" />
+        <label for="cron-day">每月几号</label>
+        <input id="cron-day" v-model.number="cfg.day" type="number" min="1" max="31" class="narrow" />
       </div>
 
       <div class="row">
@@ -235,39 +241,9 @@ async function copyCron() {
 </script>
 
 <style scoped>
-.cron-tool {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.mode-switch {
-  display: flex;
-  gap: 8px;
-}
-
-.mode-switch button {
-  flex: 1;
-  padding: 10px;
-  border: 1px solid #d0d5dc;
-  border-radius: 8px;
-  background: #ffffff;
-  font-size: 14px;
-  color: #5c6370;
-  cursor: pointer;
-}
-
-.mode-switch button.active {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
-}
-
 .panel {
-  background: #ffffff;
-  border-radius: 14px;
-  padding: 24px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  border-top: 1px solid #e3e9f1;
+  padding-top: 20px;
 }
 
 .panel-label {
@@ -355,6 +331,7 @@ async function copyCron() {
 
 .time-grid input {
   width: 60px;
+  min-width: 0;
   padding: 9px 10px;
   border: 1px solid #d0d5dc;
   border-radius: 8px;
@@ -423,6 +400,7 @@ async function copyCron() {
 }
 
 .result-text {
+  overflow-wrap: anywhere;
   font-size: 16px;
   color: #1f2329;
   line-height: 1.5;
@@ -440,6 +418,8 @@ async function copyCron() {
 }
 
 @media (max-width: 640px) {
+  .time-grid { gap: 5px; }
+  .time-grid input { padding-inline: 4px; }
   .field {
     flex-direction: column;
     align-items: stretch;

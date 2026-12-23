@@ -1,0 +1,76 @@
+.tools-page :focus-visible {
+  outline: 3px solid #93bbfb;
+  outline-offset: 2px;
+}
+
+.tool-heading, .tool-controls, .tool-switch {
+  display: flex;
+  align-items: center;
+}
+
+.tool-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 22px;
+}
+
+.tool-heading h2 { font-size: 21px; font-weight: 600; }
+.tool-heading p { margin-top: 6px; font-size: 14px; color: #64748b; line-height: 1.6; }
+.tool-controls { flex-wrap: wrap; gap: 12px; font-size: 14px; }
+.tool-switch { padding: 3px; gap: 3px; background: #edf1f7; border-radius: 9px; }
+
+.tool-select, .tool-btn, .tool-switch button {
+  height: 36px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  background: #fff;
+  color: #3e506a;
+  border: 1px solid #d5deeb;
+  padding: 0 12px;
+}
+
+.tool-btn, .tool-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.tool-switch button {
+  background: none;
+  border: none;
+  height: 32px;
+  border-radius: 7px;
+}
+
+.tool-switch button:hover { color: #2563eb; }
+.tool-switch button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #152b501a;
+  color: #215fe1;
+  font-weight: 500;
+}
+
+.tool-btn.ghost { background: transparent; border-color: transparent; }
+.tool-btn:hover:not(:disabled) { background: #eaf1ff; color: #1d55cb; }
+.tool-btn.primary { background: #2563eb; color: #fff; border-color: transparent; }
+.tool-btn.primary:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+.tool-btn:disabled, .tool-select:disabled { opacity: 0.48; cursor: not-allowed; }
+.tool-error { font-size: 14px; color: #c13232; }
+
+@media (min-width: 901px) and (max-height: 790px) {
+  .tool-heading { margin-bottom: 16px; }
+}
+
+@media (max-width: 680px) {
+  .tool-heading { margin-bottom: 14px; gap: 12px; }
+  .tool-heading h2 { font-size: 19px; }
+  .tool-heading p { font-size: 13px; }
+  .tool-controls { gap: 8px; font-size: 13px; }
+  .tool-select, .tool-switch button { padding: 0 8px; font-size: 13px; }
+}

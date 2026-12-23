@@ -97,6 +97,21 @@ npm run dev
 
 浏览器打开 `http://localhost:5173`。首页右上角有「登录」按钮，点击进入登录页。
 
+### 工具箱
+
+只启动前端即可访问 [工具箱](http://localhost:5173/tools)。工具无需登录，输入和图片均在浏览器中处理。切换工具会保留当前输入，刷新或离开工具箱后清空。可以收藏带 `tool` 参数的地址直接打开某个工具。
+
+| 工具 | 用法 |
+|---|---|
+| [JSON 格式化](http://localhost:5173/tools?tool=json) | 校验、缩进或压缩，保留长整数和字段顺序。大段输出自动切换为纯文本显示 |
+| [编码转换](http://localhost:5173/tools?tool=encoding) | 转换 UTF-8 文本与 Base64，或对单个 URL 参数值进行编解码 |
+| [文本整理](http://localhost:5173/tools?tool=text) | 统计字符、汉字和行数，按行去空白、去重或排序 |
+| [图片压缩](http://localhost:5173/tools?tool=image) | 拖入、粘贴或选择 JPG、PNG、WebP，调整画质和最长边后导出 WebP 或白底 JPEG。动图只保留首帧 |
+| [Cron 转换](http://localhost:5173/tools?tool=cron) | 解读或生成定时表达式 |
+| [时间计算器](http://localhost:5173/tools?tool=time) | 时间加减、秒级或毫秒级时间戳互转 |
+
+在 `frontend` 目录运行 `npm test` 可验证 JSON、编码和文本处理逻辑。测试使用 Node.js 22.6+ 的原生 TypeScript 支持。
+
 ### 4. 先注册再登录（或用 curl 验证）
 
 ```bash
