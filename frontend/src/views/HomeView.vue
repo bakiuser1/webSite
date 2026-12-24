@@ -10,6 +10,7 @@
         <router-link class="nav-link" to="/">首页</router-link>
         <router-link class="nav-link" to="/tools">工具</router-link>
         <router-link class="nav-link" to="/chat">AI 助手</router-link>
+        <router-link class="nav-link" to="/agent-lab">Agent 实验室</router-link>
         <router-link class="nav-link" to="/notes">笔记</router-link>
 
         <!-- 其他模块入口（占位）：后续每个业务模块上线后，把 span 换成 router-link -->
