@@ -1,5 +1,6 @@
 <template>
   <div class="login-page">
+    <ModuleBackdrop />
     <div class="card">
       <h2>注册</h2>
       <form @submit.prevent="onSubmit">
@@ -39,6 +40,7 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { register, login } from '../api/auth'
 import { useUserStore } from '../stores/user'
+import ModuleBackdrop from '../components/ModuleBackdrop.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -145,4 +147,16 @@ async function onSubmit() {
   color: #3b82f6;
   text-decoration: none;
 }
+</style>
+
+<style scoped>
+.login-page { position: relative; isolation: isolate; background: transparent; }
+.login-page > .card { position: relative; z-index: 1; border: 1px solid rgba(186, 201, 229, .76); background: rgba(255, 255, 255, .78); box-shadow: 0 20px 55px rgba(45, 66, 119, .16), 0 0 0 8px rgba(255, 255, 255, .16); backdrop-filter: blur(17px); }
+.login-page .card h2 { color: #2b3e68; font-weight: 680; letter-spacing: -.03em; }
+.login-page .card input { border-color: #d5deef; background: rgba(255, 255, 255, .84); color: #334568; transition: border-color .2s, box-shadow .2s; }
+.login-page .card input:focus { border-color: #7289dc; box-shadow: 0 0 0 3px rgba(114, 137, 220, .13); outline: none; }
+.login-page .card button { background: linear-gradient(135deg, #5d7bd7, #675dcb); box-shadow: 0 9px 18px rgba(80, 103, 193, .2); }
+.login-page .card button:hover:not(:disabled) { background: linear-gradient(135deg, #5270d0, #5d54bd); }
+.login-page .tip { color: #7d8aa3; }
+.login-page .tip a { color: #586fc4; }
 </style>

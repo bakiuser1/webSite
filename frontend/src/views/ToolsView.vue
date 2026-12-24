@@ -1,5 +1,6 @@
 <template>
   <div class="tools-page">
+    <ModuleBackdrop />
     <div class="tools-layout">
       <header>
         <h1>
@@ -22,7 +23,6 @@
           <ToolIcon name="shield" :size="18" />
           <span>本地处理<span class="privacy-detail">，内容不上传</span></span>
         </span>
-        <BackHomeButton />
       </header>
 
       <nav aria-label="选择工具">
@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import BackHomeButton from '../components/BackHomeButton.vue'
+import ModuleBackdrop from '../components/ModuleBackdrop.vue'
 import ToolIcon from '../components/tools/ToolIcon.vue'
 import ToolsJson from '../components/ToolsJson.vue'
 import ToolsEncoding from '../components/ToolsEncoding.vue'
@@ -152,5 +152,38 @@ nav a.selected { background: #2563eb; color: white; box-shadow: 0 2px 5px #2563e
 @media (max-width: 370px) {
   nav a { flex-direction: column; }
   .privacy-detail { display: none; }
+}
+</style>
+
+<style scoped>
+.tools-page { position: relative; isolation: isolate; height: 100vh; min-height: 0; overflow: hidden; padding: 18px 24px; background: transparent; }
+.tools-layout { position: relative; z-index: 1; width: 100%; max-width: none; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.tools-page header { margin: 0 0 14px; padding: 14px 18px; border: 1px solid rgba(177, 199, 235, .72); border-radius: 16px; background: rgba(255, 255, 255, .72); box-shadow: 0 12px 30px rgba(56, 78, 125, .08); backdrop-filter: blur(14px); }
+.tools-page h1 { color: #24365d; }
+.tools-page .privacy { color: #657695; }
+.tools-page nav, .tools-page .tools-content { border-color: rgba(177, 199, 235, .68); background: rgba(255, 255, 255, .72); box-shadow: 0 14px 34px rgba(56, 78, 125, .07); backdrop-filter: blur(14px); }
+.tools-page nav { flex: none; margin-bottom: 14px; }
+.tools-page .tools-content { flex: 1; min-height: 0; overflow: auto; padding: 24px 28px; }
+.tools-page nav a { color: #5b6a87; }
+.tools-page nav a:hover { background: #edf3ff; color: #5069be; }
+.tools-page nav a.selected { background: linear-gradient(135deg, #5b79d4, #6a5fd0); color: #ffffff !important; box-shadow: 0 7px 16px rgba(82, 102, 193, .24); }
+.tools-page nav a.selected svg { color: #ffffff; stroke: currentColor; }
+.tools-page :deep(.tool-heading h2) { color: #26385f; }
+.tools-page :deep(.tool-heading p) { color: #71809a; }
+.tools-page :deep(.tool-select), .tools-page :deep(.tool-btn), .tools-page :deep(.tool-switch) { border-color: #d8e1f0; background: rgba(255, 255, 255, .86); }
+.tools-page :deep(.tool-btn:hover:not(:disabled)) { background: #eef3ff; color: #526dc6; }
+.tools-page :deep(.tool-btn.primary) { border-color: transparent; background: linear-gradient(135deg, #5d7bd7, #675dcb); box-shadow: 0 6px 14px rgba(80, 103, 193, .17); }
+.tools-page :deep(.tool-switch button[aria-pressed="true"]) { color: #526cc0; box-shadow: 0 2px 8px rgba(47, 73, 133, .11); }
+@media (max-width: 900px) {
+  .tools-page { height: auto; min-height: 100vh; overflow: visible; padding: 18px; }
+  .tools-layout { height: auto; min-height: calc(100vh - 36px); }
+  .tools-page .tools-content { flex: none; min-height: 0; overflow: visible; padding: 20px; }
+}
+@media (max-width: 680px) {
+  .tools-page { padding: 12px; }
+  .tools-layout { min-height: calc(100vh - 24px); }
+  .tools-page header { padding: 11px 12px; }
+  .tools-page nav { margin-bottom: 10px; }
+  .tools-page .tools-content { padding: 18px 14px; }
 }
 </style>

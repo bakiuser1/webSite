@@ -1,5 +1,6 @@
 <template>
   <div class="chat-page">
+    <ModuleBackdrop />
     <!-- 移动端遮罩 -->
     <div v-if="sidebarOpen" class="backdrop" @click="sidebarOpen = false"></div>
 
@@ -35,7 +36,6 @@
           <svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
         </button>
         <span class="conv-title-top">{{ currentTitle || 'AI 助手' }}</span>
-        <BackHomeButton class="top-back" />
       </header>
 
       <!-- 消息区 -->
@@ -133,7 +133,7 @@ import {
   listMessages, deleteConversation, uploadAttachments, AttachmentVO, generateFile, streamChat,
 } from '../api/ai'
 import { API_BASE_URL, handleUnauthorized } from '../api/http'
-import BackHomeButton from '../components/BackHomeButton.vue'
+import ModuleBackdrop from '../components/ModuleBackdrop.vue'
 
 interface ChatMsg {
   role: 'USER' | 'ASSISTANT'
@@ -539,4 +539,30 @@ onMounted(() => {
   .msg-col { max-width: 88%; }
   .gen-panel { flex-direction: column; }
 }
+</style>
+
+<style scoped>
+.chat-page { position: relative; isolation: isolate; background: transparent; }
+.chat-page .sidebar, .chat-page .main { position: relative; z-index: 1; }
+.chat-page .sidebar { border-right-color: rgba(186, 201, 229, .7); background: rgba(248, 250, 255, .76); backdrop-filter: blur(16px); }
+.chat-page .side-brand { color: #293b62; }
+.chat-page .new-btn, .chat-page .send-btn, .chat-page .gen-go { background: linear-gradient(135deg, #5d7bd7, #675dcb); box-shadow: 0 7px 16px rgba(80, 103, 193, .2); }
+.chat-page .new-btn:hover, .chat-page .send-btn:hover { background: linear-gradient(135deg, #5270d0, #5d54bd); }
+.chat-page .conv-item { color: #56647e; }
+.chat-page .conv-item:hover { background: rgba(232, 238, 252, .8); }
+.chat-page .conv-item.active { background: linear-gradient(110deg, rgba(228, 237, 255, .95), rgba(239, 235, 255, .85)); color: #5067b2; box-shadow: inset 3px 0 #657bd2; }
+.chat-page .main { background: rgba(248, 250, 255, .34); }
+.chat-page .topbar, .chat-page .composer { border-color: rgba(186, 201, 229, .68); background: rgba(255, 255, 255, .72); backdrop-filter: blur(15px); }
+.chat-page .conv-title-top { color: #65728d; }
+.chat-page .messages { background: transparent; }
+.chat-page .empty-logo, .chat-page .avatar { background: linear-gradient(135deg, #607fdc, #695fce); box-shadow: 0 10px 24px rgba(74, 99, 185, .2); }
+.chat-page .empty h2 { color: #2b3c62; }
+.chat-page .msg-row.assistant .bubble { border-color: rgba(211, 220, 238, .85); background: rgba(255, 255, 255, .84); }
+.chat-page .msg-row.user .bubble { background: linear-gradient(135deg, #5d7bd7, #675dcb); box-shadow: 0 8px 17px rgba(80, 103, 193, .16); }
+.chat-page .input-box, .chat-page .file-card { border-color: rgba(204, 214, 234, .9); background: rgba(255, 255, 255, .88); }
+.chat-page .input-box:focus-within { border-color: #7489da; box-shadow: 0 4px 16px rgba(94, 121, 211, .15); }
+.chat-page .ctl-btn, .chat-page .model-select { border-color: #dbe3f1; background: rgba(255, 255, 255, .78); }
+.chat-page .ctl-text.on { border-color: #8394dc; background: #edf1ff; color: #526abe; }
+.chat-page .model-select select { color: #53617c; }
+.chat-page .err { color: #c65d67; }
 </style>

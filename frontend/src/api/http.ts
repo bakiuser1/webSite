@@ -26,7 +26,9 @@ export function handleUnauthorized() {
     localStorage.removeItem('username')
     localStorage.removeItem('avatarUrl')
   }
-  router.push('/login')
+  const currentPath = router.currentRoute.value.fullPath
+  const redirect = currentPath && currentPath !== '/login' ? currentPath : undefined
+  router.push({ name: 'login', query: redirect ? { redirect } : undefined })
 }
 
 // 请求拦截：自动带 token

@@ -1,8 +1,8 @@
 <template>
   <div class="profile-page">
+    <ModuleBackdrop />
     <!-- 左侧栏：左上角头像 + 可点击栏目菜单 -->
     <aside class="sidebar">
-      <BackHomeButton />
 
       <div class="avatar-box" title="点击更换头像" @click="pickFile">
         <img v-if="avatarUrl" :src="avatarUrl" class="avatar" alt="头像" />
@@ -88,8 +88,8 @@ import { onMounted, reactive, ref } from 'vue'
 import { getMe, changePassword, updateAvatar, updateProfile, uploadFile } from '../api/profile'
 import type { UserVO } from '../api/auth'
 import { useUserStore } from '../stores/user'
+import ModuleBackdrop from '../components/ModuleBackdrop.vue'
 import ModelConfigPanel from '../components/ModelConfigPanel.vue'
-import BackHomeButton from '../components/BackHomeButton.vue'
 
 const userStore = useUserStore()
 
@@ -437,5 +437,32 @@ async function onChangePassword() {
   .hint {
     white-space: normal;
   }
+}
+</style>
+
+<style scoped>
+.profile-page { position: relative; isolation: isolate; background: transparent; }
+.profile-page > .sidebar, .profile-page > .divider-v, .profile-page > .content { position: relative; z-index: 1; }
+.profile-page > .sidebar { margin: 24px 0 24px 24px; padding: 25px 20px; border: 1px solid rgba(186, 201, 229, .7); border-radius: 19px; background: rgba(255, 255, 255, .72); box-shadow: 0 14px 32px rgba(56, 78, 125, .08); backdrop-filter: blur(15px); }
+.profile-page > .divider-v { display: none; }
+.profile-page > .content { max-width: 760px; margin: 24px 28px; padding: 32px 38px; border: 1px solid rgba(186, 201, 229, .72); border-radius: 19px; background: rgba(255, 255, 255, .76); box-shadow: 0 14px 32px rgba(56, 78, 125, .07); backdrop-filter: blur(15px); }
+.profile-page .avatar { border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 8px 22px rgba(74, 99, 185, .2); background: linear-gradient(135deg, #cbd9ff, #aaa4ef); }
+.profile-page .menu-item { color: #5b6984; }
+.profile-page .menu-item:hover { background: #f0f3ff; color: #526abd; }
+.profile-page .menu-item.active { background: linear-gradient(110deg, #e9efff, #f1edff); color: #5269b9; box-shadow: inset 3px 0 #667bd2; }
+.profile-page .title { color: #2c3e65; font-weight: 650; }
+.profile-page .field > label { color: #697691; }
+.profile-page .field input { border-color: #d5deef; background: rgba(255, 255, 255, .82); }
+.profile-page .field input:focus { border-color: #7289dc; box-shadow: 0 0 0 3px rgba(114, 137, 220, .12); }
+.profile-page .btn-primary, .profile-page :deep(.btn-primary) { border-color: transparent; background: linear-gradient(135deg, #5d7bd7, #675dcb); box-shadow: 0 6px 14px rgba(80, 103, 193, .17); }
+.profile-page :deep(.model-panel) { max-width: none; }
+.profile-page :deep(.model-panel .form) { border: 1px solid #e0e6f1; background: rgba(247, 249, 255, .72); }
+.profile-page :deep(.model-panel .title) { color: #2c3e65; font-weight: 650; }
+.profile-page :deep(.row input), .profile-page :deep(.row select) { border-color: #d5deef; background: rgba(255, 255, 255, .86); }
+.profile-page :deep(.model-panel .btn-primary) { background: linear-gradient(135deg, #5d7bd7, #675dcb); }
+.profile-page :deep(.item) { border-color: #e0e6f1; background: rgba(255, 255, 255, .72); }
+@media (max-width: 640px) {
+  .profile-page > .sidebar { margin: 12px 12px 0; padding: 15px; }
+  .profile-page > .content { margin: 12px; padding: 24px 20px; }
 }
 </style>

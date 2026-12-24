@@ -1,12 +1,20 @@
 <template>
   <div class="notes-page">
+    <ModuleBackdrop />
     <header class="topbar">
-      <BackHomeButton />
       <span class="page-title">笔记</span>
       <span class="notice" :class="{ error: noticeKind === 'error' }">{{ notice }}</span>
     </header>
 
     <div class="layout">
+      <div v-if="!hasSession" class="auth-state">
+        <div class="auth-state-icon">✦</div>
+        <h1>登录后管理你的笔记</h1>
+        <p>登录后可以创建、编辑、分组笔记，也能从 AI 对话中提炼知识。</p>
+        <button class="auth-state-button" @click="goLogin">去登录</button>
+      </div>
+
+      <template v-else>
       <GroupSidebar
         class="col-side"
         :groups="groups"
@@ -50,6 +58,7 @@
         <p class="empty-title">还没有打开笔记</p>
         <p class="empty-text">在左侧选一篇，或者点「新建笔记」「从对话生成」。</p>
       </div>
+      </template>
     </div>
 
     <ExtractWizard
@@ -66,7 +75,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import GroupSidebar from '../components/note/GroupSidebar.vue'
-import BackHomeButton from '../components/BackHomeButton.vue'
+import ModuleBackdrop from '../components/ModuleBackdrop.vue'
 import NoteList from '../components/note/NoteList.vue'
 import NoteEditor from '../components/note/NoteEditor.vue'
 import ExtractWizard from '../components/note/ExtractWizard.vue'
@@ -88,6 +97,7 @@ const notes = ref<NoteVO[]>([])
 const notesLoading = ref(false)
 const groupError = ref('')
 const showWizard = ref(false)
+const hasSession = ref(Boolean(localStorage.getItem('token')))
 
 // 当前打开的笔记
 const currentId = ref<number | null>(null)
@@ -98,6 +108,10 @@ const form = reactive({ title: '', content: '', groupId: null as number | null }
 const baseline = ref('')
 const snapshot = computed(() => JSON.stringify([form.title, form.content, form.groupId]))
 const dirty = computed(() => hasOpen.value && snapshot.value !== baseline.value)
+
+function goLogin() {
+  router.push({ name: 'login', query: { redirect: route.fullPath } })
+}
 
 const notice = ref('')
 const noticeKind = ref<'ok' | 'error'>('ok')
@@ -351,6 +365,7 @@ watch(
 
 onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload)
+  if (!hasSession.value) return
   await loadGroups()
   // 带着笔记 id 进来（刷新或收藏的链接）时直接打开它，否则保持空状态
   const id = route.query.id
@@ -458,4 +473,31 @@ function show(text: string, kind: 'ok' | 'error' = 'ok') {
     height: 70vh;
   }
 }
+</style>
+
+<style scoped>
+.notes-page { position: relative; isolation: isolate; background: transparent; }
+.notes-page > .topbar, .notes-page > .layout { position: relative; z-index: 1; }
+.notes-page > .topbar { border-bottom: 1px solid rgba(186, 201, 229, .58); background: rgba(255, 255, 255, .5); backdrop-filter: blur(14px); }
+.notes-page .page-title { color: #293b62; font-weight: 650; }
+.notes-page .notice { color: #4f9a74; }
+.notes-page :deep(.sidebar-card), .notes-page :deep(.list-card), .notes-page :deep(.editor-card), .notes-page .empty { border: 1px solid rgba(190, 204, 231, .72); border-radius: 15px; background: rgba(255, 255, 255, .77); box-shadow: 0 12px 28px rgba(56, 78, 125, .065); backdrop-filter: blur(14px); }
+.notes-page :deep(.head-title), .notes-page :deep(.title-input) { color: #2f4066; }
+.notes-page :deep(.item) { transition: background .2s, transform .2s, border-color .2s; }
+.notes-page :deep(.item:hover) { background: rgba(239, 244, 255, .85); transform: translateX(2px); }
+.notes-page :deep(.sidebar-card .item.active) { background: linear-gradient(110deg, #edf2ff, #f2efff); color: #536abd; }
+.notes-page :deep(.list-card .item.active) { border-color: #9baee8; background: linear-gradient(110deg, #eef3ff, #f6f2ff); box-shadow: 0 5px 14px rgba(92, 117, 197, .09); }
+.notes-page :deep(.mini-btn.primary), .notes-page :deep(.save) { border-color: transparent; background: linear-gradient(135deg, #5d7bd7, #675dcb); box-shadow: 0 6px 14px rgba(80, 103, 193, .17); }
+.notes-page :deep(.mini-btn:hover), .notes-page :deep(.mode:hover) { border-color: #98a9e2; background: #f0f3ff; }
+.notes-page :deep(.mode.active) { background: #edf1ff; color: #546bc0; }
+.notes-page :deep(.group-pick select) { border-color: #d5deef; background: rgba(255, 255, 255, .9); }
+.notes-page :deep(.empty-title) { color: #53617d; }
+.notes-page :deep(.empty-text), .notes-page :deep(.tip) { color: #929db1; }
+.notes-page .auth-state { grid-column: 1 / -1; min-height: 430px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; border: 1px solid rgba(190, 204, 231, .72); border-radius: 18px; background: rgba(255, 255, 255, .78); box-shadow: 0 14px 32px rgba(56, 78, 125, .07); backdrop-filter: blur(14px); text-align: center; }
+.notes-page .auth-state-icon { width: 54px; height: 54px; display: inline-flex; align-items: center; justify-content: center; border-radius: 17px; background: linear-gradient(135deg, #607fdc, #695fce); color: #fff; font-size: 24px; box-shadow: 0 10px 24px rgba(74, 99, 185, .2); }
+.notes-page .auth-state h1 { margin: 4px 0 0; color: #2e4068; font-size: 20px; font-weight: 650; }
+.notes-page .auth-state p { max-width: 360px; margin: 0; color: #7e8aa3; font-size: 13px; line-height: 1.7; }
+.notes-page .auth-state-button { margin-top: 8px; padding: 10px 24px; border: 0; border-radius: 999px; background: linear-gradient(135deg, #5d7bd7, #675dcb); color: #fff; cursor: pointer; font: inherit; font-size: 13px; box-shadow: 0 7px 16px rgba(80, 103, 193, .2); }
+.notes-page .auth-state-button:hover { background: linear-gradient(135deg, #5270d0, #5d54bd); }
+@media (max-width: 960px) { .notes-page > .topbar { padding: 12px 16px; } }
 </style>
