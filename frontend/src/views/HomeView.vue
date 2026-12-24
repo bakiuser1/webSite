@@ -13,6 +13,7 @@
         <router-link class="nav-link" to="/">首页</router-link>
         <router-link class="nav-link" to="/tools">工具</router-link>
         <router-link class="nav-link" to="/chat">AI 助手</router-link>
+        <router-link class="nav-link" to="/agent-lab">Agent 实验室</router-link>
         <router-link class="nav-link" to="/notes">笔记</router-link>
         <router-link class="nav-link" to="/agent-lab">Agent 学习实验室</router-link>
         <span v-for="m in modules" :key="m" class="nav-link nav-link--soon" :title="m + ' · 即将上线'">{{ m }}</span>
