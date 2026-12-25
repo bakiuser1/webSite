@@ -178,6 +178,11 @@ public class AgentLabRunService {
                 "components", List.of("ChatClient", "ChatModelCallAdvisor", "StructuredOutputConverter")));
         try {
             ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
+            String conversationId = "agent-lab:" + run.getId();
+            publish(run, "advisor.started", "classify", "RUNNING", Map.of(
+                    "advisor", "MessageChatMemoryAdvisor",
+                    "conversationId", conversationId,
+                    "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId)));
             Map<String, Object> modelRequest = new java.util.LinkedHashMap<>();
             modelRequest.put("api", "ChatClient.call().responseEntity(RouteDecision.class)");
             modelRequest.put("model", credential.modelName());
@@ -187,7 +192,7 @@ public class AgentLabRunService {
             publish(run, "model.requested", "classify", "RUNNING", modelRequest);
 
             ChatClient chatClient = agentChatClientFactory.create(
-                    credential, run.getTemperature(), run.getMaxTokens());
+                    credential, run.getTemperature(), run.getMaxTokens(), conversationId);
             ResponseEntity<ChatResponse, RouteDecision> responseEntity = chatClient.prompt()
                     .system("你是 Agent 请求分类器。根据用户目标输出 JSON。taskType 只能是 knowledge、coding、research，riskLevel 只能是 low、medium、high。")
                     .user(run.getGoal())
@@ -195,6 +200,10 @@ public class AgentLabRunService {
                     .responseEntity(RouteDecision.class);
             RouteDecision route = responseEntity.entity();
             ChatResponse response = responseEntity.response();
+            publish(run, "advisor.completed", "classify", "SUCCEEDED", Map.of(
+                    "advisor", "MessageChatMemoryAdvisor",
+                    "conversationId", conversationId,
+                    "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId)));
             Map<String, Object> modelResult = new java.util.LinkedHashMap<>();
             modelResult.put("model", credential.modelName());
             modelResult.put("durationMs", System.currentTimeMillis() - started);

@@ -19,7 +19,7 @@
 - [x] P0 盘点项目结构和 Spring AI 1.0.0 版本边界
 - [x] P1 后端运行骨架、课程目录、运行记录、事件查询、SSE、取消
 - [x] P2 ChatClient 真实单节点调用和结构化请求分类
-- [ ] P3 Advisor Trace 和 Memory
+- [x] P3 Advisor Trace 和 Memory
 - [ ] P4 RAG 文档导入、向量检索和引用
 - [ ] P5 Tool Calling、权限白名单和 Agent Loop
 - [ ] P6 反思评估、重试、预算和实验对比
@@ -64,11 +64,18 @@ P2 已完成：
 
 ## 下一步
 
-1. P3 接入 `MessageChatMemoryAdvisor` 和可观察的 Advisor 链事件。
+1. P4 接入文档导入、Embedding、VectorStore 和 `QuestionAnswerAdvisor`。
 2. 将 live-run 的分类结果传入后续节点上下文，逐步替换 server-dry-run。
 3. 增加运行历史和节点事件的前端恢复视图。
 
+P3 已完成：
+
+- 真实分类调用接入 `MessageChatMemoryAdvisor`
+- 使用 `MessageWindowChatMemory` 和独立运行 conversation ID
+- 记录 `advisor.started`、`advisor.completed` 事件和记忆消息数量
+- Advisor 链仍基于 Spring AI 1.0.0 API，并已通过 Maven 编译
+
 ## 最近提交
 
-P1 `d744bba`，P2 `ef3575c`。
+P1 `d744bba`，P2 `ef3575c`，P3 提交待写入。
 
