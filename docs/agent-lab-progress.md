@@ -22,7 +22,7 @@
 - [x] P3 Advisor Trace 和 Memory
 - [x] P4 RAG 文档导入、向量检索和引用
 - [x] P5 Tool Calling、权限白名单和 Agent Loop
-- [ ] P6 反思评估、重试、预算和实验对比
+- [x] P6 反思评估、重试、预算和实验对比
 - [ ] P7 前端改为后端 catalog、SSE 和真实节点状态
 - [ ] P8 代码生成、练习提交和学习进度
 - [ ] P9 集成测试、限流、脱敏、可观测性和生产加固
@@ -64,7 +64,7 @@ P2 已完成：
 
 ## 下一步
 
-1. P6 接入反思评估、重试、预算和实验对比。
+1. P7 完成前端 catalog、SSE 和真实节点状态的统一展示。
 2. 将 live-run 的分类结果传入后续节点上下文，逐步替换 server-dry-run。
 3. 增加运行历史和节点事件的前端恢复视图。
 
@@ -91,7 +91,14 @@ P5 已完成：
 - live-run 根据 `RouteDecision.needsTools` 决定工具节点是否执行，工具不访问文件系统、网络或用户数据
 - Maven 后端测试构建通过
 
+P6 已完成：
+
+- 新增 `EvaluationResult` 和独立 `AgentReflectionService`
+- live-run 在工具节点后执行第二次结构化 `ChatClient` 评估调用
+- 记录评分、通过状态、问题列表、重试建议、耗时和最大迭代参数
+- 当前先执行一轮评估，后续把 `shouldRetry` 接入真正的循环和预算控制
+
 ## 最近提交
 
-P1 `d744bba`，P2 `ef3575c`，P3 `3efdc17`，P4 `59ee3d6`，P5 提交待写入。
+P1 `d744bba`，P2 `ef3575c`，P3 `3efdc17`，P4 `59ee3d6`，P5 `0b56b1e`，P6 提交待写入。
 

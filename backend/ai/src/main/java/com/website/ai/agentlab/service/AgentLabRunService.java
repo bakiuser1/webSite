@@ -8,6 +8,7 @@ import com.website.ai.agentlab.dto.AgentLabRunVO;
 import com.website.ai.agentlab.entity.AgentLabEvent;
 import com.website.ai.agentlab.entity.AgentLabRun;
 import com.website.ai.agentlab.model.RouteDecision;
+import com.website.ai.agentlab.model.EvaluationResult;
 import com.website.ai.agentlab.repository.AgentLabEventRepository;
 import com.website.ai.agentlab.repository.AgentLabRunRepository;
 import com.website.ai.dto.ModelCredential;
@@ -25,6 +26,7 @@ import org.springframework.core.task.TaskExecutor;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -45,6 +47,7 @@ public class AgentLabRunService {
     private final AgentChatClientFactory agentChatClientFactory;
     private final AgentRagService agentRagService;
     private final AgentToolExecutionService agentToolExecutionService;
+    private final AgentReflectionService agentReflectionService;
     private final Map<Long, CopyOnWriteArrayList<Consumer<AgentLabEventVO>>> subscribers = new ConcurrentHashMap<>();
 
     public AgentLabRunService(AgentLabRunRepository runRepository,
@@ -54,7 +57,8 @@ public class AgentLabRunService {
                               ModelConfigService modelConfigService,
                               AgentChatClientFactory agentChatClientFactory,
                               AgentRagService agentRagService,
-                              AgentToolExecutionService agentToolExecutionService) {
+                              AgentToolExecutionService agentToolExecutionService,
+                              AgentReflectionService agentReflectionService) {
         this.runRepository = runRepository;
         this.eventRepository = eventRepository;
         this.objectMapper = objectMapper;
@@ -63,6 +67,7 @@ public class AgentLabRunService {
         this.agentChatClientFactory = agentChatClientFactory;
         this.agentRagService = agentRagService;
         this.agentToolExecutionService = agentToolExecutionService;
+        this.agentReflectionService = agentReflectionService;
     }
 
     public AgentLabRunVO create(Long userId, AgentLabRunRequest request) {
@@ -160,6 +165,21 @@ public class AgentLabRunService {
                         "tools", eventType.endsWith("failed") || eventType.endsWith("denied") ? "FAILED" : "SUCCEEDED", payload));
                 publish(run, "node.completed", "tools", "SUCCEEDED", Map.of(
                         "needsTools", finalRoute.needsTools(), "executed", finalRoute.needsTools()));
+                publish(run, "node.started", "reflect", "RUNNING", Map.of(
+                        "api", "ChatClient.call().responseEntity(EvaluationResult.class)",
+                        "components", List.of("ChatClient", "StructuredOutputConverter", "EvaluationResult", "maxIterations")));
+                long reflectionStarted = System.currentTimeMillis();
+                EvaluationResult evaluation = agentReflectionService.evaluate(run, route);
+                publish(run, "reflection.completed", "reflect", "SUCCEEDED", Map.of(
+                        "score", evaluation.score(),
+                        "passed", evaluation.passed(),
+                        "issues", evaluation.issues() == null ? List.of() : evaluation.issues(),
+                        "shouldRetry", evaluation.shouldRetry(),
+                        "durationMs", System.currentTimeMillis() - reflectionStarted,
+                        "iteration", 1,
+                        "maxIterations", run.getMaxIterations()));
+                publish(run, "node.completed", "reflect", "SUCCEEDED", Map.of(
+                        "passed", evaluation.passed(), "shouldRetry", evaluation.shouldRetry()));
             }
             for (String nodeId : DRY_RUN_NODES) {
                 run = runRepository.findByIdAndUserId(runId, userId).orElseThrow();
@@ -168,7 +188,7 @@ public class AgentLabRunService {
                     return;
                 }
                 if ("classify".equals(nodeId) || "retrieval".equals(nodeId)
-                        || ("live-run".equals(run.getMode()) && "tools".equals(nodeId))) {
+                        || ("live-run".equals(run.getMode()) && Set.of("tools", "reflect").contains(nodeId))) {
                     continue;
                 }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
