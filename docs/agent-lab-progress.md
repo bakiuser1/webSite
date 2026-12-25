@@ -18,7 +18,7 @@
 
 - [x] P0 盘点项目结构和 Spring AI 1.0.0 版本边界
 - [x] P1 后端运行骨架、课程目录、运行记录、事件查询、SSE、取消
-- [ ] P2 ChatClient 真实单节点调用和结构化请求分类
+- [x] P2 ChatClient 真实单节点调用和结构化请求分类
 - [ ] P3 Advisor Trace 和 Memory
 - [ ] P4 RAG 文档导入、向量检索和引用
 - [ ] P5 Tool Calling、权限白名单和 Agent Loop
@@ -52,13 +52,23 @@ P1 已完成：
 - SSE 连接按 sequence 去重，支持查询历史事件和恢复
 - Maven 后端测试构建和前端生产构建均通过
 
+P2 已完成：
+
+- 新增运行级 `AgentChatClientFactory`，复用用户模型凭据创建隔离的 `ChatClient`
+- live-run 使用 `responseEntity(RouteDecision.class)` 执行真实请求分类
+- 记录 `model.requested`、`model.completed`、`model.failed`、`node.failed` 事件
+- 记录模型名称、参数、耗时和 Token，用量事件不包含 API Key
+- 前端加载用户已启用模型配置，live-run 必须显式选择配置
+- 前端从 SSE 事件更新节点状态并容错解析事件载荷
+- backend Maven 编译和 frontend 生产构建通过
+
 ## 下一步
 
-1. P2 新增 `AgentChatClientFactory`，复用 `ModelConfigService.resolve(...)` 创建运行级 ChatClient。
-2. 先实现请求分类节点，用 `.call().entity(RouteDecision.class)` 做真实模型调用。
-3. 记录模型请求、结构化响应、Token 和错误事件。
-4. 运行 `mvn -pl ai -am test` 和 `npm run build`，提交 P2。
+1. P3 接入 `MessageChatMemoryAdvisor` 和可观察的 Advisor 链事件。
+2. 将 live-run 的分类结果传入后续节点上下文，逐步替换 server-dry-run。
+3. 增加运行历史和节点事件的前端恢复视图。
 
 ## 最近提交
 
-P1 提交前待写入。
+P1 `d744bba`，P2 `ef3575c`。
+

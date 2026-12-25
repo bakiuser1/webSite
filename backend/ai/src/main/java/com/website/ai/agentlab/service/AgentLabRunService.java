@@ -7,8 +7,14 @@ import com.website.ai.agentlab.dto.AgentLabRunRequest;
 import com.website.ai.agentlab.dto.AgentLabRunVO;
 import com.website.ai.agentlab.entity.AgentLabEvent;
 import com.website.ai.agentlab.entity.AgentLabRun;
+import com.website.ai.agentlab.model.RouteDecision;
 import com.website.ai.agentlab.repository.AgentLabEventRepository;
 import com.website.ai.agentlab.repository.AgentLabRunRepository;
+import com.website.ai.dto.ModelCredential;
+import com.website.ai.service.ModelConfigService;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ResponseEntity;
+import org.springframework.ai.chat.model.ChatResponse;
 import com.website.common.exception.BizException;
 import com.website.common.result.ResultCode;
 import org.springframework.stereotype.Service;
@@ -34,22 +40,31 @@ public class AgentLabRunService {
     private final AgentLabEventRepository eventRepository;
     private final ObjectMapper objectMapper;
     private final TaskExecutor taskExecutor;
+    private final ModelConfigService modelConfigService;
+    private final AgentChatClientFactory agentChatClientFactory;
     private final Map<Long, CopyOnWriteArrayList<Consumer<AgentLabEventVO>>> subscribers = new ConcurrentHashMap<>();
 
     public AgentLabRunService(AgentLabRunRepository runRepository,
                               AgentLabEventRepository eventRepository,
                               ObjectMapper objectMapper,
-                              TaskExecutor taskExecutor) {
+                              TaskExecutor taskExecutor,
+                              ModelConfigService modelConfigService,
+                              AgentChatClientFactory agentChatClientFactory) {
         this.runRepository = runRepository;
         this.eventRepository = eventRepository;
         this.objectMapper = objectMapper;
         this.taskExecutor = taskExecutor;
+        this.modelConfigService = modelConfigService;
+        this.agentChatClientFactory = agentChatClientFactory;
     }
 
     public AgentLabRunVO create(Long userId, AgentLabRunRequest request) {
         String mode = request.normalizedMode();
-        if (!mode.equals("dry-run")) {
-            throw new BizException(ResultCode.BAD_REQUEST.getCode(), "当前阶段只支持 dry-run，真实模型运行将在 P2 接入");
+        if (!mode.equals("dry-run") && !mode.equals("live-run")) {
+            throw new BizException(ResultCode.BAD_REQUEST.getCode(), "实验模式只支持 dry-run 或 live-run");
+        }
+        if (mode.equals("live-run") && request.modelConfigId() == null) {
+            throw new BizException(ResultCode.BAD_REQUEST.getCode(), "真实运行需要选择模型配置");
         }
 
         AgentLabRun run = new AgentLabRun();
@@ -58,6 +73,10 @@ public class AgentLabRunService {
         run.setGoal(request.goal().trim());
         run.setMode(mode);
         run.setModelConfigId(request.modelConfigId());
+        run.setTemperature(request.temperature());
+        run.setMaxTokens(request.maxTokens());
+        run.setMaxIterations(request.maxIterations());
+        run.setTimeoutSeconds(request.timeoutSeconds());
         run.setStatus(AgentLabRun.CREATED);
         run.setCancelRequested(false);
         AgentLabRun saved = runRepository.save(run);
@@ -121,20 +140,27 @@ public class AgentLabRunService {
             publish(run, "run.started", null, AgentLabRun.RUNNING,
                     Map.of("mode", run.getMode(), "lessonId", run.getLessonId()));
 
+            if ("live-run".equals(run.getMode())) {
+                executeLiveClassification(run);
+            }
             for (String nodeId : DRY_RUN_NODES) {
                 run = runRepository.findByIdAndUserId(runId, userId).orElseThrow();
                 if (run.isCancelRequested()) {
                     finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "用户请求取消"));
                     return;
                 }
+                if ("live-run".equals(run.getMode()) && "classify".equals(nodeId)) {
+                    continue;
+                }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
                 Thread.sleep(120);
                 publish(run, "node.completed", nodeId, "SUCCEEDED", Map.of(
                         "inputSummary", "由上游节点传入的教学样例上下文",
                         "outputSummary", "节点完成，等待真实 Spring AI executor 接入",
-                        "simulated", true));
+                        "simulated", !"live-run".equals(run.getMode())));
             }
-            finish(run, AgentLabRun.SUCCEEDED, "run.completed", Map.of("simulated", true));
+            finish(run, AgentLabRun.SUCCEEDED, "run.completed",
+                    Map.of("simulated", !"live-run".equals(run.getMode())));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "执行线程被中断"));
@@ -142,6 +168,62 @@ public class AgentLabRunService {
             finish(run, AgentLabRun.FAILED, "run.failed", Map.of("message", safeMessage(e)));
         } finally {
             subscribers.remove(runId);
+        }
+    }
+
+    private void executeLiveClassification(AgentLabRun run) {
+        long started = System.currentTimeMillis();
+        publish(run, "node.started", "classify", "RUNNING", Map.of(
+                "api", "ChatClient.call().entity(RouteDecision.class)",
+                "components", List.of("ChatClient", "ChatModelCallAdvisor", "StructuredOutputConverter")));
+        try {
+            ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
+            Map<String, Object> modelRequest = new java.util.LinkedHashMap<>();
+            modelRequest.put("api", "ChatClient.call().responseEntity(RouteDecision.class)");
+            modelRequest.put("model", credential.modelName());
+            modelRequest.put("temperature", run.getTemperature());
+            modelRequest.put("maxTokens", run.getMaxTokens());
+            modelRequest.put("goalLength", run.getGoal().length());
+            publish(run, "model.requested", "classify", "RUNNING", modelRequest);
+
+            ChatClient chatClient = agentChatClientFactory.create(
+                    credential, run.getTemperature(), run.getMaxTokens());
+            ResponseEntity<ChatResponse, RouteDecision> responseEntity = chatClient.prompt()
+                    .system("你是 Agent 请求分类器。根据用户目标输出 JSON。taskType 只能是 knowledge、coding、research，riskLevel 只能是 low、medium、high。")
+                    .user(run.getGoal())
+                    .call()
+                    .responseEntity(RouteDecision.class);
+            RouteDecision route = responseEntity.entity();
+            ChatResponse response = responseEntity.response();
+            Map<String, Object> modelResult = new java.util.LinkedHashMap<>();
+            modelResult.put("model", credential.modelName());
+            modelResult.put("durationMs", System.currentTimeMillis() - started);
+            if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
+                modelResult.put("promptTokens", response.getMetadata().getUsage().getPromptTokens());
+                modelResult.put("completionTokens", response.getMetadata().getUsage().getCompletionTokens());
+                modelResult.put("totalTokens", response.getMetadata().getUsage().getTotalTokens());
+            }
+            publish(run, "model.completed", "classify", "SUCCEEDED", modelResult);
+
+            Map<String, Object> result = new java.util.LinkedHashMap<>();
+            result.put("taskType", route.taskType());
+            result.put("riskLevel", route.riskLevel());
+            result.put("needsRetrieval", route.needsRetrieval());
+            result.put("needsTools", route.needsTools());
+            result.put("durationMs", System.currentTimeMillis() - started);
+            if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
+                result.put("promptTokens", response.getMetadata().getUsage().getPromptTokens());
+                result.put("completionTokens", response.getMetadata().getUsage().getCompletionTokens());
+                result.put("totalTokens", response.getMetadata().getUsage().getTotalTokens());
+            }
+            publish(run, "node.completed", "classify", "SUCCEEDED", result);
+        } catch (Exception e) {
+            Map<String, Object> failure = new java.util.LinkedHashMap<>();
+            failure.put("message", safeMessage(e));
+            failure.put("durationMs", System.currentTimeMillis() - started);
+            publish(run, "model.failed", "classify", "FAILED", failure);
+            publish(run, "node.failed", "classify", "FAILED", failure);
+            throw e;
         }
     }
 

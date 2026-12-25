@@ -29,6 +29,10 @@ export interface AgentLabRun {
   goal: string
   mode: string
   modelConfigId: number | null
+  temperature: number
+  maxTokens: number
+  maxIterations: number
+  timeoutSeconds: number
   status: string
   cancelRequested: boolean
   createdAt: string
@@ -51,7 +55,7 @@ export interface AgentLabEvent {
 export interface AgentLabRunRequest {
   lessonId: string
   goal: string
-  mode: 'dry-run'
+  mode: 'dry-run' | 'live-run'
   modelConfigId: number | null
   temperature: number
   maxTokens: number

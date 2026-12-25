@@ -44,6 +44,18 @@ public class AgentLabRun {
     @Column
     private Long modelConfigId;
 
+    @Column(nullable = false)
+    private double temperature;
+
+    @Column(nullable = false)
+    private int maxTokens;
+
+    @Column(nullable = false)
+    private int maxIterations;
+
+    @Column(nullable = false)
+    private int timeoutSeconds;
+
     @Column(nullable = false, length = 24)
     private String status;
 
@@ -89,6 +101,14 @@ public class AgentLabRun {
     public void setGoal(String goal) { this.goal = goal; }
     public Long getModelConfigId() { return modelConfigId; }
     public void setModelConfigId(Long modelConfigId) { this.modelConfigId = modelConfigId; }
+    public double getTemperature() { return temperature; }
+    public void setTemperature(double temperature) { this.temperature = temperature; }
+    public int getMaxTokens() { return maxTokens; }
+    public void setMaxTokens(int maxTokens) { this.maxTokens = maxTokens; }
+    public int getMaxIterations() { return maxIterations; }
+    public void setMaxIterations(int maxIterations) { this.maxIterations = maxIterations; }
+    public int getTimeoutSeconds() { return timeoutSeconds; }
+    public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public boolean isCancelRequested() { return cancelRequested; }
