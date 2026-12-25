@@ -10,7 +10,7 @@ const router = createRouter({
     { path: '/tools', name: 'tools', component: () => import('../views/ToolsView.vue') },
     { path: '/chat', name: 'chat', component: () => import('../views/ChatView.vue'), meta: { requiresAuth: true } },
     { path: '/notes', name: 'notes', component: () => import('../views/NotesView.vue') },
-    { path: '/agent-lab', name: 'agent-lab', component: () => import('../views/AgentLabView.vue') },
+    { path: '/agent-lab', name: 'agent-lab', component: () => import('../views/AgentLabView.vue'), meta: { requiresAuth: true } },
   ],
 })
 

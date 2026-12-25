@@ -40,6 +40,18 @@
             <artifactId>spring-ai-openai</artifactId>
         </dependency>
 
+        <!-- Agent Lab 使用 ChatClient 和 Advisor 链，版本由父工程 Spring AI BOM 管理。 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+
+        <!-- Agent Lab 的课程目录先提供 RAG 组件说明，实际向量存储在后续阶段接入。 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-vector-store</artifactId>
+        </dependency>
+
         <!-- MinIO 客户端（附件与生成文件存储） -->
         <dependency>
             <groupId>io.minio</groupId>
