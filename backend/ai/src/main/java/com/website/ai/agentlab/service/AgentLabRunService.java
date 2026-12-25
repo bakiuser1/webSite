@@ -15,6 +15,7 @@ import com.website.ai.service.ModelConfigService;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ResponseEntity;
 import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.document.Document;
 import com.website.common.exception.BizException;
 import com.website.common.result.ResultCode;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class AgentLabRunService {
     private final TaskExecutor taskExecutor;
     private final ModelConfigService modelConfigService;
     private final AgentChatClientFactory agentChatClientFactory;
+    private final AgentRagService agentRagService;
     private final Map<Long, CopyOnWriteArrayList<Consumer<AgentLabEventVO>>> subscribers = new ConcurrentHashMap<>();
 
     public AgentLabRunService(AgentLabRunRepository runRepository,
@@ -49,13 +51,15 @@ public class AgentLabRunService {
                               ObjectMapper objectMapper,
                               TaskExecutor taskExecutor,
                               ModelConfigService modelConfigService,
-                              AgentChatClientFactory agentChatClientFactory) {
+                              AgentChatClientFactory agentChatClientFactory,
+                              AgentRagService agentRagService) {
         this.runRepository = runRepository;
         this.eventRepository = eventRepository;
         this.objectMapper = objectMapper;
         this.taskExecutor = taskExecutor;
         this.modelConfigService = modelConfigService;
         this.agentChatClientFactory = agentChatClientFactory;
+        this.agentRagService = agentRagService;
     }
 
     public AgentLabRunVO create(Long userId, AgentLabRunRequest request) {
@@ -140,8 +144,9 @@ public class AgentLabRunService {
             publish(run, "run.started", null, AgentLabRun.RUNNING,
                     Map.of("mode", run.getMode(), "lessonId", run.getLessonId()));
 
+            List<Document> retrieved = retrieveAndTrace(run);
             if ("live-run".equals(run.getMode())) {
-                executeLiveClassification(run);
+                executeLiveClassification(run, retrieved);
             }
             for (String nodeId : DRY_RUN_NODES) {
                 run = runRepository.findByIdAndUserId(runId, userId).orElseThrow();
@@ -149,7 +154,7 @@ public class AgentLabRunService {
                     finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "用户请求取消"));
                     return;
                 }
-                if ("live-run".equals(run.getMode()) && "classify".equals(nodeId)) {
+                if ("classify".equals(nodeId) || "retrieval".equals(nodeId)) {
                     continue;
                 }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
@@ -171,7 +176,21 @@ public class AgentLabRunService {
         }
     }
 
-    private void executeLiveClassification(AgentLabRun run) {
+    private List<Document> retrieveAndTrace(AgentLabRun run) {
+        publish(run, "node.started", "retrieval", "RUNNING", Map.of(
+                "api", "VectorStore.similaritySearch(SearchRequest)",
+                "components", List.of("TokenTextSplitter", "TeachingEmbeddingModel", "SimpleVectorStore", "SearchRequest")));
+        List<Document> retrieved = agentRagService.retrieve(run.getGoal(), 3);
+        publish(run, "retrieval.completed", "retrieval", "SUCCEEDED", Map.of(
+                "queryLength", run.getGoal().length(),
+                "topK", 3,
+                "documentCount", retrieved.size(),
+                "embeddingModel", "TeachingEmbeddingModel (deterministic teaching fallback)",
+                "vectorStore", "SimpleVectorStore"));
+        return retrieved;
+    }
+
+    private void executeLiveClassification(AgentLabRun run, List<Document> retrieved) {
         long started = System.currentTimeMillis();
         publish(run, "node.started", "classify", "RUNNING", Map.of(
                 "api", "ChatClient.call().entity(RouteDecision.class)",
@@ -179,6 +198,10 @@ public class AgentLabRunService {
         try {
             ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
             String conversationId = "agent-lab:" + run.getId();
+            String retrievedContext = retrieved.stream()
+                    .map(Document::getFormattedContent)
+                    .reduce((left, right) -> left + "\n---\n" + right)
+                    .orElse("无匹配教学文档");
             publish(run, "advisor.started", "classify", "RUNNING", Map.of(
                     "advisor", "MessageChatMemoryAdvisor",
                     "conversationId", conversationId,
@@ -194,7 +217,9 @@ public class AgentLabRunService {
             ChatClient chatClient = agentChatClientFactory.create(
                     credential, run.getTemperature(), run.getMaxTokens(), conversationId);
             ResponseEntity<ChatResponse, RouteDecision> responseEntity = chatClient.prompt()
-                    .system("你是 Agent 请求分类器。根据用户目标输出 JSON。taskType 只能是 knowledge、coding、research，riskLevel 只能是 low、medium、high。")
+                    .system("你是 Agent 请求分类器。根据用户目标和检索到的 Spring AI 教学上下文输出 JSON。"
+                            + "taskType 只能是 knowledge、coding、research，riskLevel 只能是 low、medium、high。"
+                            + "教学上下文：\n" + retrievedContext)
                     .user(run.getGoal())
                     .call()
                     .responseEntity(RouteDecision.class);

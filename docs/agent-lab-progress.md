@@ -20,7 +20,7 @@
 - [x] P1 后端运行骨架、课程目录、运行记录、事件查询、SSE、取消
 - [x] P2 ChatClient 真实单节点调用和结构化请求分类
 - [x] P3 Advisor Trace 和 Memory
-- [ ] P4 RAG 文档导入、向量检索和引用
+- [x] P4 RAG 文档导入、向量检索和引用
 - [ ] P5 Tool Calling、权限白名单和 Agent Loop
 - [ ] P6 反思评估、重试、预算和实验对比
 - [ ] P7 前端改为后端 catalog、SSE 和真实节点状态
@@ -64,7 +64,7 @@ P2 已完成：
 
 ## 下一步
 
-1. P4 接入文档导入、Embedding、VectorStore 和 `QuestionAnswerAdvisor`。
+1. P5 接入 Tool Calling、权限白名单和 Agent Loop。
 2. 将 live-run 的分类结果传入后续节点上下文，逐步替换 server-dry-run。
 3. 增加运行历史和节点事件的前端恢复视图。
 
@@ -75,7 +75,15 @@ P3 已完成：
 - 记录 `advisor.started`、`advisor.completed` 事件和记忆消息数量
 - Advisor 链仍基于 Spring AI 1.0.0 API，并已通过 Maven 编译
 
+P4 已完成：
+
+- 使用 `TokenTextSplitter` 切分服务端 Spring AI 教学文档
+- 使用 `SimpleVectorStore`、`EmbeddingModel` 和 `SearchRequest` 完成相似度检索
+- dry-run 和 live-run 都发布 `retrieval` 节点事件，live-run 将命中文档摘要注入分类 Prompt
+- 当前默认使用确定性的 `TeachingEmbeddingModel` 教学降级实现，事件中明确标记，后续可替换为真实 Embedding Provider
+- 真实 Spring AI 1.0.0 缓存中没有 `QuestionAnswerAdvisor` 类，因此 P4 采用等价的手工检索增强链路，避免引入无法编译的版本 API
+
 ## 最近提交
 
-P1 `d744bba`，P2 `ef3575c`，P3 提交待写入。
+P1 `d744bba`，P2 `ef3575c`，P3 `3efdc17`，P4 提交待写入。
 
