@@ -44,6 +44,7 @@ public class AgentLabRunService {
     private final ModelConfigService modelConfigService;
     private final AgentChatClientFactory agentChatClientFactory;
     private final AgentRagService agentRagService;
+    private final AgentToolExecutionService agentToolExecutionService;
     private final Map<Long, CopyOnWriteArrayList<Consumer<AgentLabEventVO>>> subscribers = new ConcurrentHashMap<>();
 
     public AgentLabRunService(AgentLabRunRepository runRepository,
@@ -52,7 +53,8 @@ public class AgentLabRunService {
                               TaskExecutor taskExecutor,
                               ModelConfigService modelConfigService,
                               AgentChatClientFactory agentChatClientFactory,
-                              AgentRagService agentRagService) {
+                              AgentRagService agentRagService,
+                              AgentToolExecutionService agentToolExecutionService) {
         this.runRepository = runRepository;
         this.eventRepository = eventRepository;
         this.objectMapper = objectMapper;
@@ -60,6 +62,7 @@ public class AgentLabRunService {
         this.modelConfigService = modelConfigService;
         this.agentChatClientFactory = agentChatClientFactory;
         this.agentRagService = agentRagService;
+        this.agentToolExecutionService = agentToolExecutionService;
     }
 
     public AgentLabRunVO create(Long userId, AgentLabRunRequest request) {
@@ -145,8 +148,18 @@ public class AgentLabRunService {
                     Map.of("mode", run.getMode(), "lessonId", run.getLessonId()));
 
             List<Document> retrieved = retrieveAndTrace(run);
+            RouteDecision route = null;
             if ("live-run".equals(run.getMode())) {
-                executeLiveClassification(run, retrieved);
+                route = executeLiveClassification(run, retrieved);
+                publish(run, "node.started", "tools", "RUNNING", Map.of(
+                        "api", "ToolCallback.call(arguments)",
+                        "components", List.of("@Tool", "MethodToolCallbackProvider", "ToolCallback", "PermissionWhitelist")));
+                RouteDecision finalRoute = route;
+                AgentLabRun toolRun = run;
+                agentToolExecutionService.execute(toolRun, route, (eventType, payload) -> publish(toolRun, eventType,
+                        "tools", eventType.endsWith("failed") || eventType.endsWith("denied") ? "FAILED" : "SUCCEEDED", payload));
+                publish(run, "node.completed", "tools", "SUCCEEDED", Map.of(
+                        "needsTools", finalRoute.needsTools(), "executed", finalRoute.needsTools()));
             }
             for (String nodeId : DRY_RUN_NODES) {
                 run = runRepository.findByIdAndUserId(runId, userId).orElseThrow();
@@ -154,7 +167,8 @@ public class AgentLabRunService {
                     finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "用户请求取消"));
                     return;
                 }
-                if ("classify".equals(nodeId) || "retrieval".equals(nodeId)) {
+                if ("classify".equals(nodeId) || "retrieval".equals(nodeId)
+                        || ("live-run".equals(run.getMode()) && "tools".equals(nodeId))) {
                     continue;
                 }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
@@ -190,7 +204,7 @@ public class AgentLabRunService {
         return retrieved;
     }
 
-    private void executeLiveClassification(AgentLabRun run, List<Document> retrieved) {
+    private RouteDecision executeLiveClassification(AgentLabRun run, List<Document> retrieved) {
         long started = System.currentTimeMillis();
         publish(run, "node.started", "classify", "RUNNING", Map.of(
                 "api", "ChatClient.call().entity(RouteDecision.class)",
@@ -251,6 +265,7 @@ public class AgentLabRunService {
                 result.put("totalTokens", response.getMetadata().getUsage().getTotalTokens());
             }
             publish(run, "node.completed", "classify", "SUCCEEDED", result);
+            return route;
         } catch (Exception e) {
             Map<String, Object> failure = new java.util.LinkedHashMap<>();
             failure.put("message", safeMessage(e));
