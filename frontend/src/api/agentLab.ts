@@ -75,6 +75,10 @@ export function getAgentLabRun(id: number): Promise<ApiResult<AgentLabRun>> {
   return http.get(`/ai/agent-lab/runs/${id}`) as unknown as Promise<ApiResult<AgentLabRun>>
 }
 
+export function listAgentLabHistory(): Promise<ApiResult<AgentLabRun[]>> {
+  return http.get('/ai/agent-lab/runs/history') as unknown as Promise<ApiResult<AgentLabRun[]>>
+}
+
 export function listAgentLabEvents(id: number, after = 0): Promise<ApiResult<AgentLabEvent[]>> {
   return http.get(`/ai/agent-lab/runs/${id}/events`, { params: { after } }) as unknown as Promise<ApiResult<AgentLabEvent[]>>
 }
