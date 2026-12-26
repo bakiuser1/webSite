@@ -15,8 +15,15 @@ public record AgentLabRunRequest(
         @NotNull @Min(0) @Max(1) Double temperature,
         @NotNull @Min(128) @Max(8192) Integer maxTokens,
         @NotNull @Min(1) @Max(10) Integer maxIterations,
-        @NotNull @Min(1) @Max(120) Integer timeoutSeconds
+        @NotNull @Min(1) @Max(120) Integer timeoutSeconds,
+        Boolean authEnabled
 ) {
+    public AgentLabRunRequest(String lessonId, String goal, String mode, Long modelConfigId,
+                              Double temperature, Integer maxTokens, Integer maxIterations,
+                              Integer timeoutSeconds) {
+        this(lessonId, goal, mode, modelConfigId, temperature, maxTokens, maxIterations, timeoutSeconds, true);
+    }
+
     public String normalizedMode() {
         return mode == null || mode.isBlank() ? "dry-run" : mode.trim().toLowerCase();
     }

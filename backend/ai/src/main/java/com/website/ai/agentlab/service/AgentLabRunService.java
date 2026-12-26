@@ -38,7 +38,7 @@ import java.util.function.Consumer;
 public class AgentLabRunService {
 
     private static final List<String> DRY_RUN_NODES = List.of(
-            "goal", "classify", "memory", "retrieval", "plan", "tools", "reflect", "answer");
+            "goal", "classify", "memory", "retrieval", "plan", "auth", "tools", "reflect", "answer");
 
     private final AgentLabRunRepository runRepository;
     private final AgentLabEventRepository eventRepository;
@@ -94,6 +94,7 @@ public class AgentLabRunService {
         run.setMaxTokens(request.maxTokens());
         run.setMaxIterations(request.maxIterations());
         run.setTimeoutSeconds(request.timeoutSeconds());
+        run.setAuthEnabled(request.authEnabled() == null || request.authEnabled());
         run.setStatus(AgentLabRun.CREATED);
         run.setCancelRequested(false);
         AgentLabRun saved = runRepository.save(run);
@@ -185,12 +186,14 @@ public class AgentLabRunService {
                         "steps", plan.steps() == null ? List.of() : plan.steps(),
                         "useTools", plan.useTools(),
                         "rationale", plan.rationale() == null ? "" : plan.rationale()));
+                publishAuthorizationCheck(run, route, plan, iteration);
                 publish(run, "node.started", "tools", "RUNNING", Map.of(
                         "api", "ToolCallback.call(arguments)",
                         "iteration", iteration,
                         "components", List.of("@Tool", "MethodToolCallbackProvider", "ToolCallback", "PermissionWhitelist")));
                 AgentLabRun toolRun = run;
-                String toolResult = agentToolExecutionService.execute(toolRun, route, plan.useTools(), (eventType, payload) -> publish(toolRun, eventType,
+                String toolResult = agentToolExecutionService.execute(toolRun, route,
+                        run.isAuthEnabled() && plan.useTools(), (eventType, payload) -> publish(toolRun, eventType,
                         "tools", eventType.endsWith("failed") || eventType.endsWith("denied") ? "FAILED" : "SUCCEEDED", payload));
                 publish(run, "node.completed", "tools", "SUCCEEDED", Map.of(
                         "needsTools", route.needsTools(), "planUseTools", plan.useTools(),
@@ -238,7 +241,11 @@ public class AgentLabRunService {
                     return;
                 }
                 if ("classify".equals(nodeId) || "retrieval".equals(nodeId)
-                        || ("live-run".equals(run.getMode()) && Set.of("plan", "tools", "reflect", "answer").contains(nodeId))) {
+                        || ("live-run".equals(run.getMode()) && Set.of("plan", "auth", "tools", "reflect", "answer").contains(nodeId))) {
+                    continue;
+                }
+                if ("auth".equals(nodeId) && !run.isAuthEnabled()) {
+                    publish(run, "node.skipped", nodeId, "SKIPPED", Map.of("enabled", false, "reason", "权限检查开关已关闭"));
                     continue;
                 }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
@@ -395,6 +402,23 @@ public class AgentLabRunService {
             publish(run, "node.failed", "plan", "FAILED", failure);
             throw e;
         }
+    }
+
+    private void publishAuthorizationCheck(AgentLabRun run, RouteDecision route, ExecutionPlan plan, int iteration) {
+        if (!run.isAuthEnabled()) {
+            publish(run, "node.skipped", "auth", "SKIPPED", Map.of(
+                    "enabled", false, "iteration", iteration, "reason", "权限检查开关已关闭"));
+            return;
+        }
+        publish(run, "node.started", "auth", "RUNNING", Map.of(
+                "api", "PermissionService.check(authentication, toolCall)",
+                "iteration", iteration,
+                "components", List.of("Spring Security Authentication", "PermissionService", "ToolCallback whitelist")));
+        publish(run, "node.completed", "auth", "SUCCEEDED", Map.of(
+                "enabled", true,
+                "allowed", route != null && route.needsTools() && plan.useTools(),
+                "policy", "工具白名单 + 只读课程工具",
+                "iteration", iteration));
     }
 
     private void finish(AgentLabRun run, String status, String eventType, Map<String, Object> payload) {

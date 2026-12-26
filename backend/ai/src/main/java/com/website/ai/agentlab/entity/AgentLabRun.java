@@ -56,6 +56,9 @@ public class AgentLabRun {
     @Column(nullable = false)
     private int timeoutSeconds;
 
+    @Column(nullable = false)
+    private boolean authEnabled = true;
+
     @Column(nullable = false, length = 24)
     private String status;
 
@@ -109,6 +112,8 @@ public class AgentLabRun {
     public void setMaxIterations(int maxIterations) { this.maxIterations = maxIterations; }
     public int getTimeoutSeconds() { return timeoutSeconds; }
     public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
+    public boolean isAuthEnabled() { return authEnabled; }
+    public void setAuthEnabled(boolean authEnabled) { this.authEnabled = authEnabled; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public boolean isCancelRequested() { return cancelRequested; }

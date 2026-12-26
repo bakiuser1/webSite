@@ -69,6 +69,7 @@ export interface AgentLabRunRequest {
   maxTokens: number
   maxIterations: number
   timeoutSeconds: number
+  authEnabled: boolean
 }
 
 export function getAgentLabCatalog(): Promise<ApiResult<AgentLabLesson[]>> {
