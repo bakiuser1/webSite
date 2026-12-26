@@ -49,6 +49,7 @@ public class AgentLabRunService {
     private final AgentToolExecutionService agentToolExecutionService;
     private final AgentReflectionService agentReflectionService;
     private final Map<Long, CopyOnWriteArrayList<Consumer<AgentLabEventVO>>> subscribers = new ConcurrentHashMap<>();
+    private final Map<Long, Object> eventLocks = new ConcurrentHashMap<>();
 
     public AgentLabRunService(AgentLabRunRepository runRepository,
                               AgentLabEventRepository eventRepository,
@@ -187,6 +188,11 @@ public class AgentLabRunService {
                     finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "用户请求取消"));
                     return;
                 }
+                if (isTimedOut(run)) {
+                    finish(run, AgentLabRun.TIMED_OUT, "run.timed_out", Map.of(
+                            "timeoutSeconds", run.getTimeoutSeconds(), "reason", "超过实验超时限制"));
+                    return;
+                }
                 if ("classify".equals(nodeId) || "retrieval".equals(nodeId)
                         || ("live-run".equals(run.getMode()) && Set.of("tools", "reflect").contains(nodeId))) {
                     continue;
@@ -207,6 +213,7 @@ public class AgentLabRunService {
             finish(run, AgentLabRun.FAILED, "run.failed", Map.of("message", safeMessage(e)));
         } finally {
             subscribers.remove(runId);
+            eventLocks.remove(runId);
         }
     }
 
@@ -305,14 +312,18 @@ public class AgentLabRunService {
 
     @Transactional
     protected void publish(AgentLabRun run, String eventType, String nodeId, String status, Map<String, Object> payload) {
-        AgentLabEvent event = new AgentLabEvent();
-        event.setRunId(run.getId());
-        event.setSequenceNumber(eventRepository.countByRunId(run.getId()) + 1);
-        event.setEventType(eventType);
-        event.setNodeId(nodeId);
-        event.setStatus(status);
-        event.setPayload(toJson(payload));
-        AgentLabEventVO saved = AgentLabEventVO.from(eventRepository.save(event));
+        Object lock = eventLocks.computeIfAbsent(run.getId(), ignored -> new Object());
+        AgentLabEventVO saved;
+        synchronized (lock) {
+            AgentLabEvent event = new AgentLabEvent();
+            event.setRunId(run.getId());
+            event.setSequenceNumber(eventRepository.countByRunId(run.getId()) + 1);
+            event.setEventType(eventType);
+            event.setNodeId(nodeId);
+            event.setStatus(status);
+            event.setPayload(toJson(payload));
+            saved = AgentLabEventVO.from(eventRepository.save(event));
+        }
         subscribers.getOrDefault(run.getId(), new CopyOnWriteArrayList<>()).forEach(subscriber -> subscriber.accept(saved));
     }
 
@@ -336,6 +347,18 @@ public class AgentLabRunService {
 
     private String safeMessage(Exception e) {
         String message = e.getMessage();
-        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message.substring(0, Math.min(message.length(), 500));
+        if (message == null || message.isBlank()) {
+            return e.getClass().getSimpleName();
+        }
+        return redact(message.substring(0, Math.min(message.length(), 500)));
+    }
+
+    private boolean isTimedOut(AgentLabRun run) {
+        return run.getStartedAt() != null && run.getTimeoutSeconds() > 0
+                && java.time.Duration.between(run.getStartedAt(), LocalDateTime.now()).toSeconds() >= run.getTimeoutSeconds();
+    }
+
+    private String redact(String value) {
+        return value.replaceAll("(?i)(api[-_ ]?key|authorization|token)(\\s*[:=]\\s*)[^,;\\s]+", "$1$2[REDACTED]");
     }
 }

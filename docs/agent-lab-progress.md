@@ -113,7 +113,15 @@ P8 已完成：
 - 页面启动时恢复最近一次运行的事件，并在运行历史中显示恢复摘要
 - 评分先采用透明规则，后续可以替换成模型评估或 rubric 引擎
 
+P9 已完成：
+
+- 运行循环检查 `timeoutSeconds`，超时发布 `run.timed_out` 并持久化终态
+- 事件序号分配按 run 加锁，避免并发发布造成重复 sequence
+- 运行失败消息做 API Key、Authorization 和 token 字段脱敏
+- 新增 Agent Lab JUnit 测试，覆盖 dry-run 默认模式和教学嵌入确定性
+- Maven 测试和前端生产构建均通过
+
 ## 最近提交
 
-P1 `d744bba`，P2 `ef3575c`，P3 `3efdc17`，P4 `59ee3d6`，P5 `0b56b1e`，P6 `465b72c`，P7 `568bd33`，P8 提交待写入。
+P1 `d744bba`，P2 `ef3575c`，P3 `3efdc17`，P4 `59ee3d6`，P5 `0b56b1e`，P6 `465b72c`，P7 `568bd33`，P8 `d753f79`，P9 提交待写入。
 
