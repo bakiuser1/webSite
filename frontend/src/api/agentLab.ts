@@ -52,6 +52,14 @@ export interface AgentLabEvent {
   createdAt: string
 }
 
+export interface AgentLabProgress {
+  lessonId: string
+  score: number
+  completed: boolean
+  lastAnswer: string
+  updatedAt: string
+}
+
 export interface AgentLabRunRequest {
   lessonId: string
   goal: string
@@ -77,6 +85,14 @@ export function getAgentLabRun(id: number): Promise<ApiResult<AgentLabRun>> {
 
 export function listAgentLabHistory(): Promise<ApiResult<AgentLabRun[]>> {
   return http.get('/ai/agent-lab/runs/history') as unknown as Promise<ApiResult<AgentLabRun[]>>
+}
+
+export function listAgentLabProgress(): Promise<ApiResult<AgentLabProgress[]>> {
+  return http.get('/ai/agent-lab/progress') as unknown as Promise<ApiResult<AgentLabProgress[]>>
+}
+
+export function submitAgentLabExercise(lessonId: string, payload: { nodeId: string; answer: string }): Promise<ApiResult<AgentLabProgress>> {
+  return http.post(`/ai/agent-lab/lessons/${lessonId}/submit`, payload) as unknown as Promise<ApiResult<AgentLabProgress>>
 }
 
 export function listAgentLabEvents(id: number, after = 0): Promise<ApiResult<AgentLabEvent[]>> {

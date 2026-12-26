@@ -4,8 +4,11 @@ import com.website.ai.agentlab.dto.AgentLabEventVO;
 import com.website.ai.agentlab.dto.AgentLabLessonVO;
 import com.website.ai.agentlab.dto.AgentLabRunRequest;
 import com.website.ai.agentlab.dto.AgentLabRunVO;
+import com.website.ai.agentlab.dto.AgentLabExerciseRequest;
+import com.website.ai.agentlab.dto.AgentLabProgressVO;
 import com.website.ai.agentlab.service.AgentLabCatalogService;
 import com.website.ai.agentlab.service.AgentLabRunService;
+import com.website.ai.agentlab.service.AgentLabProgressService;
 import com.website.common.exception.BizException;
 import com.website.common.result.Result;
 import com.website.common.result.ResultCode;
@@ -32,15 +35,30 @@ public class AgentLabController {
 
     private final AgentLabCatalogService catalogService;
     private final AgentLabRunService runService;
+    private final AgentLabProgressService progressService;
 
-    public AgentLabController(AgentLabCatalogService catalogService, AgentLabRunService runService) {
+    public AgentLabController(AgentLabCatalogService catalogService, AgentLabRunService runService,
+                              AgentLabProgressService progressService) {
         this.catalogService = catalogService;
         this.runService = runService;
+        this.progressService = progressService;
     }
 
     @GetMapping("/catalog")
     public Result<List<AgentLabLessonVO>> catalog() {
         return Result.ok(catalogService.listLessons());
+    }
+
+    @GetMapping("/progress")
+    public Result<List<AgentLabProgressVO>> progress(@RequestHeader(value = "X-User-Id", required = false) Long userId) {
+        return Result.ok(progressService.list(requireUser(userId)));
+    }
+
+    @PostMapping("/lessons/{lessonId}/submit")
+    public Result<AgentLabProgressVO> submit(@RequestHeader(value = "X-User-Id", required = false) Long userId,
+                                             @PathVariable String lessonId,
+                                             @Valid @RequestBody AgentLabExerciseRequest request) {
+        return Result.ok(progressService.submit(requireUser(userId), lessonId, request));
     }
 
     @PostMapping("/runs")
