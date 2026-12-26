@@ -9,6 +9,7 @@ import com.website.ai.agentlab.entity.AgentLabEvent;
 import com.website.ai.agentlab.entity.AgentLabRun;
 import com.website.ai.agentlab.model.RouteDecision;
 import com.website.ai.agentlab.model.EvaluationResult;
+import com.website.ai.agentlab.model.ExecutionPlan;
 import com.website.ai.agentlab.repository.AgentLabEventRepository;
 import com.website.ai.agentlab.repository.AgentLabRunRepository;
 import com.website.ai.dto.ModelCredential;
@@ -48,6 +49,7 @@ public class AgentLabRunService {
     private final AgentRagService agentRagService;
     private final AgentToolExecutionService agentToolExecutionService;
     private final AgentReflectionService agentReflectionService;
+    private final AgentAnswerService agentAnswerService;
     private final Map<Long, CopyOnWriteArrayList<Consumer<AgentLabEventVO>>> subscribers = new ConcurrentHashMap<>();
     private final Map<Long, Object> eventLocks = new ConcurrentHashMap<>();
 
@@ -59,7 +61,8 @@ public class AgentLabRunService {
                               AgentChatClientFactory agentChatClientFactory,
                               AgentRagService agentRagService,
                               AgentToolExecutionService agentToolExecutionService,
-                              AgentReflectionService agentReflectionService) {
+                              AgentReflectionService agentReflectionService,
+                              AgentAnswerService agentAnswerService) {
         this.runRepository = runRepository;
         this.eventRepository = eventRepository;
         this.objectMapper = objectMapper;
@@ -69,6 +72,7 @@ public class AgentLabRunService {
         this.agentRagService = agentRagService;
         this.agentToolExecutionService = agentToolExecutionService;
         this.agentReflectionService = agentReflectionService;
+        this.agentAnswerService = agentAnswerService;
     }
 
     public AgentLabRunVO create(Long userId, AgentLabRunRequest request) {
@@ -155,32 +159,72 @@ public class AgentLabRunService {
 
             List<Document> retrieved = retrieveAndTrace(run);
             RouteDecision route = null;
+            String answer = "";
             if ("live-run".equals(run.getMode())) {
                 route = executeLiveClassification(run, retrieved);
+                String retrievedContext = retrieved.stream().map(Document::getFormattedContent)
+                        .reduce((left, right) -> left + "\n---\n" + right).orElse("无匹配教学文档");
+                EvaluationResult evaluation = null;
+                ExecutionPlan plan = null;
+                for (int iteration = 1; iteration <= run.getMaxIterations(); iteration++) {
+                run = runRepository.findByIdAndUserId(runId, userId).orElseThrow();
+                if (run.isCancelRequested()) {
+                    finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "用户请求取消"));
+                    return;
+                }
+                if (isTimedOut(run)) {
+                    finish(run, AgentLabRun.TIMED_OUT, "run.timed_out", Map.of(
+                            "timeoutSeconds", run.getTimeoutSeconds(), "reason", "超过实验超时限制"));
+                    return;
+                }
+                publish(run, "node.started", "plan", "RUNNING", Map.of("iteration", iteration,
+                        "maxIterations", run.getMaxIterations(), "api", "ChatClient.call().responseEntity(ExecutionPlan.class)"));
+                plan = executeLivePlan(run, route, retrievedContext, iteration);
+                publish(run, "node.completed", "plan", "SUCCEEDED", Map.of("iteration", iteration,
+                        "objective", plan.objective() == null ? "" : plan.objective(),
+                        "steps", plan.steps() == null ? List.of() : plan.steps(),
+                        "useTools", plan.useTools(),
+                        "rationale", plan.rationale() == null ? "" : plan.rationale()));
                 publish(run, "node.started", "tools", "RUNNING", Map.of(
                         "api", "ToolCallback.call(arguments)",
+                        "iteration", iteration,
                         "components", List.of("@Tool", "MethodToolCallbackProvider", "ToolCallback", "PermissionWhitelist")));
-                RouteDecision finalRoute = route;
                 AgentLabRun toolRun = run;
-                agentToolExecutionService.execute(toolRun, route, (eventType, payload) -> publish(toolRun, eventType,
+                String toolResult = agentToolExecutionService.execute(toolRun, route, plan.useTools(), (eventType, payload) -> publish(toolRun, eventType,
                         "tools", eventType.endsWith("failed") || eventType.endsWith("denied") ? "FAILED" : "SUCCEEDED", payload));
                 publish(run, "node.completed", "tools", "SUCCEEDED", Map.of(
-                        "needsTools", finalRoute.needsTools(), "executed", finalRoute.needsTools()));
+                        "needsTools", route.needsTools(), "planUseTools", plan.useTools(),
+                        "executed", route.needsTools() && plan.useTools(), "iteration", iteration));
+                publish(run, "node.started", "answer", "RUNNING", Map.of("api", "ChatClient.call().content()", "iteration", iteration));
+                answer = agentAnswerService.answer(run, route, plan, retrievedContext, toolResult, iteration,
+                        evaluation == null ? List.of() : evaluation.issues());
+                publish(run, "node.completed", "answer", "SUCCEEDED", Map.of("iteration", iteration,
+                        "answerLength", answer == null ? 0 : answer.length()));
                 publish(run, "node.started", "reflect", "RUNNING", Map.of(
                         "api", "ChatClient.call().responseEntity(EvaluationResult.class)",
-                        "components", List.of("ChatClient", "StructuredOutputConverter", "EvaluationResult", "maxIterations")));
+                        "iteration", iteration, "components", List.of("ChatClient", "StructuredOutputConverter", "EvaluationResult", "maxIterations")));
                 long reflectionStarted = System.currentTimeMillis();
-                EvaluationResult evaluation = agentReflectionService.evaluate(run, route);
+                evaluation = agentReflectionService.evaluate(run, route, answer, plan, toolResult);
                 publish(run, "reflection.completed", "reflect", "SUCCEEDED", Map.of(
                         "score", evaluation.score(),
                         "passed", evaluation.passed(),
                         "issues", evaluation.issues() == null ? List.of() : evaluation.issues(),
                         "shouldRetry", evaluation.shouldRetry(),
                         "durationMs", System.currentTimeMillis() - reflectionStarted,
-                        "iteration", 1,
+                        "iteration", iteration,
                         "maxIterations", run.getMaxIterations()));
                 publish(run, "node.completed", "reflect", "SUCCEEDED", Map.of(
-                        "passed", evaluation.passed(), "shouldRetry", evaluation.shouldRetry()));
+                        "passed", evaluation.passed(), "shouldRetry", evaluation.shouldRetry(), "iteration", iteration));
+                if (evaluation.passed() || !evaluation.shouldRetry() || iteration >= run.getMaxIterations()) {
+                    break;
+                }
+                publish(run, "workflow.retry", null, "RETRYING", Map.of("nextIteration", iteration + 1,
+                        "reason", "反思节点建议重试"));
+                }
+                if (answer != null && !answer.isBlank()) {
+                    publish(run, "answer.ready", "answer", "SUCCEEDED", Map.of(
+                            "answerLength", answer.length(), "answerPreview", summarize(answer, 1000)));
+                }
             }
             for (String nodeId : DRY_RUN_NODES) {
                 run = runRepository.findByIdAndUserId(runId, userId).orElseThrow();
@@ -194,7 +238,7 @@ public class AgentLabRunService {
                     return;
                 }
                 if ("classify".equals(nodeId) || "retrieval".equals(nodeId)
-                        || ("live-run".equals(run.getMode()) && Set.of("tools", "reflect").contains(nodeId))) {
+                        || ("live-run".equals(run.getMode()) && Set.of("plan", "tools", "reflect", "answer").contains(nodeId))) {
                     continue;
                 }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
@@ -205,7 +249,8 @@ public class AgentLabRunService {
                         "simulated", !"live-run".equals(run.getMode())));
             }
             finish(run, AgentLabRun.SUCCEEDED, "run.completed",
-                    Map.of("simulated", !"live-run".equals(run.getMode())));
+                    Map.of("simulated", !"live-run".equals(run.getMode()),
+                            "answerPreview", "live-run".equals(run.getMode()) ? summarize(answer, 1000) : ""));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             finish(run, AgentLabRun.CANCELLED, "run.cancelled", Map.of("reason", "执行线程被中断"));
@@ -303,6 +348,55 @@ public class AgentLabRunService {
         }
     }
 
+    private ExecutionPlan executeLivePlan(AgentLabRun run, RouteDecision route, String retrievedContext,
+                                          int iteration) {
+        ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
+        String conversationId = "agent-lab:" + run.getId() + ":plan";
+        ChatClient chatClient = agentChatClientFactory.create(
+                credential, run.getTemperature(), run.getMaxTokens(), conversationId);
+        Map<String, Object> request = new java.util.LinkedHashMap<>();
+        request.put("model", credential.modelName());
+        request.put("temperature", run.getTemperature());
+        request.put("maxTokens", run.getMaxTokens());
+        request.put("iteration", iteration);
+        publish(run, "model.requested", "plan", "RUNNING", request);
+        long started = System.currentTimeMillis();
+        try {
+            ResponseEntity<ChatResponse, ExecutionPlan> responseEntity = chatClient.prompt()
+                    .system("你是 Agent Lab 的计划节点。请根据用户目标、请求分类和检索上下文，" +
+                            "只输出 JSON，字段为 objective、steps(string数组)、useTools(boolean)、rationale。" +
+                            "steps 只描述本轮要做的执行步骤，不要编造已经完成的结果。")
+                    .user("用户目标：" + run.getGoal()
+                            + "\n请求分类：" + route
+                            + "\n检索上下文：\n" + retrievedContext
+                            + "\n当前迭代：" + iteration)
+                    .call()
+                    .responseEntity(ExecutionPlan.class);
+            ExecutionPlan plan = responseEntity.entity();
+            if (plan == null) {
+                throw new IllegalStateException("模型未返回有效执行计划");
+            }
+            Map<String, Object> completed = new java.util.LinkedHashMap<>();
+            completed.put("model", credential.modelName());
+            completed.put("durationMs", System.currentTimeMillis() - started);
+            ChatResponse response = responseEntity.response();
+            if (response != null && response.getMetadata() != null && response.getMetadata().getUsage() != null) {
+                completed.put("promptTokens", response.getMetadata().getUsage().getPromptTokens());
+                completed.put("completionTokens", response.getMetadata().getUsage().getCompletionTokens());
+                completed.put("totalTokens", response.getMetadata().getUsage().getTotalTokens());
+            }
+            publish(run, "model.completed", "plan", "SUCCEEDED", completed);
+            return plan;
+        } catch (Exception e) {
+            Map<String, Object> failure = new java.util.LinkedHashMap<>();
+            failure.put("message", safeMessage(e));
+            failure.put("durationMs", System.currentTimeMillis() - started);
+            publish(run, "model.failed", "plan", "FAILED", failure);
+            publish(run, "node.failed", "plan", "FAILED", failure);
+            throw e;
+        }
+    }
+
     private void finish(AgentLabRun run, String status, String eventType, Map<String, Object> payload) {
         run.setStatus(status);
         run.setCompletedAt(LocalDateTime.now());
@@ -360,5 +454,13 @@ public class AgentLabRunService {
 
     private String redact(String value) {
         return value.replaceAll("(?i)(api[-_ ]?key|authorization|token)(\\s*[:=]\\s*)[^,;\\s]+", "$1$2[REDACTED]");
+    }
+
+    private String summarize(String value, int limit) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        String compact = value.replaceAll("\\s+", " ").trim();
+        return redact(compact.substring(0, Math.min(compact.length(), limit)));
     }
 }

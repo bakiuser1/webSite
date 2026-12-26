@@ -129,3 +129,13 @@ P9 已完成：
 
 P1 `d744bba`，P2 `ef3575c`，P3 `3efdc17`，P4 `59ee3d6`，P5 `0b56b1e`，P6 `465b72c`，P7 `568bd33`，P8 `d753f79`，P9 `bc762b1`。
 
+
+P10 已完成：
+
+- live-run 形成有限工作流循环，真实执行分类、结构化计划、工具、回答和反思节点
+- `ExecutionPlan` 使用 `ChatClient.call().responseEntity(ExecutionPlan.class)` 生成计划，并用 `RouteDecision` 与计划结果共同控制工具权限
+- 最终回答接收检索上下文、工具观察和上一轮反思问题，反思通过 `shouldRetry` 驱动重试并受 `maxIterations` 限制
+- 每轮支持取消和超时检查，事件流记录计划、回答、反思、重试和最终回答摘要
+- 工具结果只回传给后续上下文，事件仅记录长度和截断摘要
+- 新增后端行为测试，覆盖工具白名单、评分保持、超时终态和并发事件序号
+- 后端 `mvn -pl ai -am test` 通过，7 个测试通过。前端 `npm run build` 通过
