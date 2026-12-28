@@ -59,6 +59,24 @@ public class AgentLabRun {
     @Column(nullable = false)
     private boolean authEnabled = true;
 
+    @Column(nullable = false)
+    private boolean memoryEnabled = true;
+
+    @Column(nullable = false)
+    private boolean ragEnabled = true;
+
+    @Column(nullable = false)
+    private boolean toolsEnabled = true;
+
+    @Column(nullable = false)
+    private boolean reflectionEnabled = true;
+
+    @Column(nullable = false)
+    private boolean streamingEnabled = true;
+
+    @Column(nullable = false)
+    private int topK = 3;
+
     @Column(nullable = false, length = 24)
     private String status;
 
@@ -114,6 +132,18 @@ public class AgentLabRun {
     public void setTimeoutSeconds(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
     public boolean isAuthEnabled() { return authEnabled; }
     public void setAuthEnabled(boolean authEnabled) { this.authEnabled = authEnabled; }
+    public boolean isMemoryEnabled() { return memoryEnabled; }
+    public void setMemoryEnabled(boolean memoryEnabled) { this.memoryEnabled = memoryEnabled; }
+    public boolean isRagEnabled() { return ragEnabled; }
+    public void setRagEnabled(boolean ragEnabled) { this.ragEnabled = ragEnabled; }
+    public boolean isToolsEnabled() { return toolsEnabled; }
+    public void setToolsEnabled(boolean toolsEnabled) { this.toolsEnabled = toolsEnabled; }
+    public boolean isReflectionEnabled() { return reflectionEnabled; }
+    public void setReflectionEnabled(boolean reflectionEnabled) { this.reflectionEnabled = reflectionEnabled; }
+    public boolean isStreamingEnabled() { return streamingEnabled; }
+    public void setStreamingEnabled(boolean streamingEnabled) { this.streamingEnabled = streamingEnabled; }
+    public int getTopK() { return topK > 0 ? topK : 3; }
+    public void setTopK(int topK) { this.topK = topK; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public boolean isCancelRequested() { return cancelRequested; }

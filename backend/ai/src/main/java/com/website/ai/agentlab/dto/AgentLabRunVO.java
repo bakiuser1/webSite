@@ -15,6 +15,12 @@ public record AgentLabRunVO(
         int maxIterations,
         int timeoutSeconds,
         boolean authEnabled,
+        boolean memoryEnabled,
+        boolean ragEnabled,
+        boolean toolsEnabled,
+        boolean reflectionEnabled,
+        boolean streamingEnabled,
+        int topK,
         String status,
         boolean cancelRequested,
         LocalDateTime createdAt,
@@ -25,7 +31,9 @@ public record AgentLabRunVO(
     public static AgentLabRunVO from(AgentLabRun run) {
         return new AgentLabRunVO(run.getId(), run.getLessonId(), run.getGoal(), run.getMode(),
                 run.getModelConfigId(), run.getTemperature(), run.getMaxTokens(), run.getMaxIterations(),
-                run.getTimeoutSeconds(), run.isAuthEnabled(), run.getStatus(), run.isCancelRequested(), run.getCreatedAt(),
+                run.getTimeoutSeconds(), run.isAuthEnabled(), run.isMemoryEnabled(), run.isRagEnabled(),
+                run.isToolsEnabled(), run.isReflectionEnabled(), run.isStreamingEnabled(), run.getTopK(),
+                run.getStatus(), run.isCancelRequested(), run.getCreatedAt(),
                 run.getStartedAt(), run.getCompletedAt(), run.getUpdatedAt());
     }
 }

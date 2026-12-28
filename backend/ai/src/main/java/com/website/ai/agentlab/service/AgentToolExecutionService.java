@@ -6,6 +6,7 @@ import com.website.ai.agentlab.entity.AgentLabRun;
 import com.website.ai.agentlab.model.RouteDecision;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -18,6 +19,7 @@ public class AgentToolExecutionService {
     private final ObjectMapper objectMapper;
     private final ToolCallback toolCallback;
 
+    @Autowired
     public AgentToolExecutionService(ObjectMapper objectMapper, AgentLabTools tools) {
         this(objectMapper, MethodToolCallbackProvider.builder().toolObjects(tools).build().getToolCallbacks()[0]);
     }

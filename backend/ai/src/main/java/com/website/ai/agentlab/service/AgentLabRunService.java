@@ -95,6 +95,12 @@ public class AgentLabRunService {
         run.setMaxIterations(request.maxIterations());
         run.setTimeoutSeconds(request.timeoutSeconds());
         run.setAuthEnabled(request.authEnabled() == null || request.authEnabled());
+        run.setMemoryEnabled(request.memoryEnabled() == null || request.memoryEnabled());
+        run.setRagEnabled(request.ragEnabled() == null || request.ragEnabled());
+        run.setToolsEnabled(request.toolsEnabled() == null || request.toolsEnabled());
+        run.setReflectionEnabled(request.reflectionEnabled() == null || request.reflectionEnabled());
+        run.setStreamingEnabled(request.streamingEnabled() == null || request.streamingEnabled());
+        run.setTopK(request.topK() == null ? 3 : request.topK());
         run.setStatus(AgentLabRun.CREATED);
         run.setCancelRequested(false);
         AgentLabRun saved = runRepository.save(run);
@@ -158,11 +164,16 @@ public class AgentLabRunService {
             publish(run, "run.started", null, AgentLabRun.RUNNING,
                     Map.of("mode", run.getMode(), "lessonId", run.getLessonId()));
 
-            List<Document> retrieved = retrieveAndTrace(run);
+            List<Document> retrieved = run.isRagEnabled() ? retrieveAndTrace(run) : List.of();
+            if (!run.isRagEnabled()) {
+                publish(run, "node.skipped", "retrieval", "SKIPPED", Map.of(
+                        "enabled", false, "reason", "RAG 检索开关已关闭"));
+            }
             RouteDecision route = null;
             String answer = "";
             if ("live-run".equals(run.getMode())) {
                 route = executeLiveClassification(run, retrieved);
+                publishMemoryEvent(run, route, "live-run");
                 String retrievedContext = retrieved.stream().map(Document::getFormattedContent)
                         .reduce((left, right) -> left + "\n---\n" + right).orElse("无匹配教学文档");
                 EvaluationResult evaluation = null;
@@ -187,22 +198,37 @@ public class AgentLabRunService {
                         "useTools", plan.useTools(),
                         "rationale", plan.rationale() == null ? "" : plan.rationale()));
                 publishAuthorizationCheck(run, route, plan, iteration);
-                publish(run, "node.started", "tools", "RUNNING", Map.of(
-                        "api", "ToolCallback.call(arguments)",
-                        "iteration", iteration,
-                        "components", List.of("@Tool", "MethodToolCallbackProvider", "ToolCallback", "PermissionWhitelist")));
                 AgentLabRun toolRun = run;
-                String toolResult = agentToolExecutionService.execute(toolRun, route,
-                        run.isAuthEnabled() && plan.useTools(), (eventType, payload) -> publish(toolRun, eventType,
-                        "tools", eventType.endsWith("failed") || eventType.endsWith("denied") ? "FAILED" : "SUCCEEDED", payload));
-                publish(run, "node.completed", "tools", "SUCCEEDED", Map.of(
-                        "needsTools", route.needsTools(), "planUseTools", plan.useTools(),
-                        "executed", route.needsTools() && plan.useTools(), "iteration", iteration));
+                String toolResult;
+                if (!run.isToolsEnabled() || !run.isAuthEnabled() || !route.needsTools() || !plan.useTools()) {
+                    String reason = !run.isToolsEnabled() ? "工具调用开关已关闭"
+                            : !run.isAuthEnabled() ? "权限检查开关已关闭"
+                            : !route.needsTools() ? "请求分类未请求工具" : "执行计划未请求工具";
+                    publish(run, "node.skipped", "tools", "SKIPPED", Map.of(
+                            "enabled", false, "reason", reason, "iteration", iteration));
+                    toolResult = reason;
+                } else {
+                    publish(run, "node.started", "tools", "RUNNING", Map.of(
+                            "api", "ToolCallback.call(arguments)",
+                            "iteration", iteration,
+                            "components", List.of("@Tool", "MethodToolCallbackProvider", "ToolCallback", "PermissionWhitelist")));
+                    toolResult = agentToolExecutionService.execute(toolRun, route, true,
+                            (eventType, payload) -> publish(toolRun, eventType,
+                            "tools", eventType.endsWith("failed") || eventType.endsWith("denied") ? "FAILED" : "SUCCEEDED", payload));
+                    publish(run, "node.completed", "tools", "SUCCEEDED", Map.of(
+                            "needsTools", route.needsTools(), "planUseTools", plan.useTools(),
+                            "executed", route.needsTools() && plan.useTools(), "iteration", iteration));
+                }
                 publish(run, "node.started", "answer", "RUNNING", Map.of("api", "ChatClient.call().content()", "iteration", iteration));
                 answer = agentAnswerService.answer(run, route, plan, retrievedContext, toolResult, iteration,
                         evaluation == null ? List.of() : evaluation.issues());
                 publish(run, "node.completed", "answer", "SUCCEEDED", Map.of("iteration", iteration,
                         "answerLength", answer == null ? 0 : answer.length()));
+                if (!run.isReflectionEnabled()) {
+                    publish(run, "node.skipped", "reflect", "SKIPPED", Map.of(
+                            "enabled", false, "reason", "反思开关已关闭", "iteration", iteration));
+                    break;
+                }
                 publish(run, "node.started", "reflect", "RUNNING", Map.of(
                         "api", "ChatClient.call().responseEntity(EvaluationResult.class)",
                         "iteration", iteration, "components", List.of("ChatClient", "StructuredOutputConverter", "EvaluationResult", "maxIterations")));
@@ -241,11 +267,30 @@ public class AgentLabRunService {
                     return;
                 }
                 if ("classify".equals(nodeId) || "retrieval".equals(nodeId)
-                        || ("live-run".equals(run.getMode()) && Set.of("plan", "auth", "tools", "reflect", "answer").contains(nodeId))) {
+                        || ("live-run".equals(run.getMode()) && Set.of("memory", "plan", "auth", "tools", "reflect", "answer").contains(nodeId))) {
                     continue;
                 }
                 if ("auth".equals(nodeId) && !run.isAuthEnabled()) {
                     publish(run, "node.skipped", nodeId, "SKIPPED", Map.of("enabled", false, "reason", "权限检查开关已关闭"));
+                    continue;
+                }
+                if ("memory".equals(nodeId)) {
+                    publishMemoryEvent(run, null, "dry-run");
+                    continue;
+                }
+                if ("retrieval".equals(nodeId) && !run.isRagEnabled()) {
+                    publish(run, "node.skipped", nodeId, "SKIPPED", Map.of(
+                            "enabled", false, "reason", "RAG 检索开关已关闭"));
+                    continue;
+                }
+                if ("tools".equals(nodeId) && !run.isToolsEnabled()) {
+                    publish(run, "node.skipped", nodeId, "SKIPPED", Map.of(
+                            "enabled", false, "reason", "工具调用开关已关闭"));
+                    continue;
+                }
+                if ("reflect".equals(nodeId) && !run.isReflectionEnabled()) {
+                    publish(run, "node.skipped", nodeId, "SKIPPED", Map.of(
+                            "enabled", false, "reason", "反思开关已关闭"));
                     continue;
                 }
                 publish(run, "node.started", nodeId, "RUNNING", Map.of("source", "server-dry-run"));
@@ -273,10 +318,10 @@ public class AgentLabRunService {
         publish(run, "node.started", "retrieval", "RUNNING", Map.of(
                 "api", "VectorStore.similaritySearch(SearchRequest)",
                 "components", List.of("TokenTextSplitter", "TeachingEmbeddingModel", "SimpleVectorStore", "SearchRequest")));
-        List<Document> retrieved = agentRagService.retrieve(run.getGoal(), 3);
+        List<Document> retrieved = agentRagService.retrieve(run.getGoal(), run.getTopK());
         publish(run, "retrieval.completed", "retrieval", "SUCCEEDED", Map.of(
                 "queryLength", run.getGoal().length(),
-                "topK", 3,
+                "topK", run.getTopK(),
                 "documentCount", retrieved.size(),
                 "embeddingModel", "TeachingEmbeddingModel (deterministic teaching fallback)",
                 "vectorStore", "SimpleVectorStore"));
@@ -290,15 +335,17 @@ public class AgentLabRunService {
                 "components", List.of("ChatClient", "ChatModelCallAdvisor", "StructuredOutputConverter")));
         try {
             ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
-            String conversationId = "agent-lab:" + run.getId();
+            String conversationId = run.isMemoryEnabled() ? "agent-lab:" + run.getId() : null;
             String retrievedContext = retrieved.stream()
                     .map(Document::getFormattedContent)
                     .reduce((left, right) -> left + "\n---\n" + right)
                     .orElse("无匹配教学文档");
-            publish(run, "advisor.started", "classify", "RUNNING", Map.of(
-                    "advisor", "MessageChatMemoryAdvisor",
-                    "conversationId", conversationId,
-                    "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId)));
+            if (run.isMemoryEnabled()) {
+                publish(run, "advisor.started", "classify", "RUNNING", Map.of(
+                        "advisor", "MessageChatMemoryAdvisor",
+                        "conversationId", conversationId,
+                        "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId)));
+            }
             Map<String, Object> modelRequest = new java.util.LinkedHashMap<>();
             modelRequest.put("api", "ChatClient.call().responseEntity(RouteDecision.class)");
             modelRequest.put("model", credential.modelName());
@@ -318,10 +365,12 @@ public class AgentLabRunService {
                     .responseEntity(RouteDecision.class);
             RouteDecision route = responseEntity.entity();
             ChatResponse response = responseEntity.response();
-            publish(run, "advisor.completed", "classify", "SUCCEEDED", Map.of(
-                    "advisor", "MessageChatMemoryAdvisor",
-                    "conversationId", conversationId,
-                    "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId)));
+            if (run.isMemoryEnabled()) {
+                publish(run, "advisor.completed", "classify", "SUCCEEDED", Map.of(
+                        "advisor", "MessageChatMemoryAdvisor",
+                        "conversationId", conversationId,
+                        "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId)));
+            }
             Map<String, Object> modelResult = new java.util.LinkedHashMap<>();
             modelResult.put("model", credential.modelName());
             modelResult.put("durationMs", System.currentTimeMillis() - started);
@@ -358,7 +407,7 @@ public class AgentLabRunService {
     private ExecutionPlan executeLivePlan(AgentLabRun run, RouteDecision route, String retrievedContext,
                                           int iteration) {
         ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
-        String conversationId = "agent-lab:" + run.getId() + ":plan";
+        String conversationId = run.isMemoryEnabled() ? "agent-lab:" + run.getId() + ":plan" : null;
         ChatClient chatClient = agentChatClientFactory.create(
                 credential, run.getTemperature(), run.getMaxTokens(), conversationId);
         Map<String, Object> request = new java.util.LinkedHashMap<>();
@@ -402,6 +451,25 @@ public class AgentLabRunService {
             publish(run, "node.failed", "plan", "FAILED", failure);
             throw e;
         }
+    }
+
+    private void publishMemoryEvent(AgentLabRun run, RouteDecision route, String mode) {
+        if (!run.isMemoryEnabled()) {
+            publish(run, "node.skipped", "memory", "SKIPPED", Map.of(
+                    "enabled", false, "reason", "记忆开关已关闭", "mode", mode));
+            return;
+        }
+        String conversationId = "agent-lab:" + run.getId();
+        publish(run, "node.started", "memory", "RUNNING", Map.of(
+                "advisor", "MessageChatMemoryAdvisor",
+                "conversationId", conversationId,
+                "components", List.of("ChatMemory", "MessageWindowChatMemory", "MemoryAdvisor.CONVERSATION_ID"),
+                "mode", mode));
+        publish(run, "node.completed", "memory", "SUCCEEDED", Map.of(
+                "enabled", true,
+                "conversationId", conversationId,
+                "memoryMessages", agentChatClientFactory.memoryMessageCount(conversationId),
+                "mode", mode));
     }
 
     private void publishAuthorizationCheck(AgentLabRun run, RouteDecision route, ExecutionPlan plan, int iteration) {

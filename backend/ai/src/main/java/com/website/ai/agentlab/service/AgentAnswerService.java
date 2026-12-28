@@ -9,6 +9,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class AgentAnswerService {
@@ -28,15 +29,19 @@ public class AgentAnswerService {
                          String retrievedContext, String toolResult, int iteration,
                          List<String> previousIssues) {
         ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
-        ChatClient client = chatClientFactory.create(credential, run.getTemperature(), run.getMaxTokens(),
-                "agent-lab:" + run.getId() + ":answer");
-        return client.prompt()
+        String conversationId = run.isMemoryEnabled() ? "agent-lab:" + run.getId() + ":answer" : null;
+        ChatClient client = chatClientFactory.create(credential, run.getTemperature(), run.getMaxTokens(), conversationId);
+        var prompt = client.prompt()
                 .system("你是 Agent Lab 的最终回答节点。请基于用户目标、请求分类、检索上下文和工具观察结果给出准确、简洁、可学习的回答。"
                         + "如果上下文不足，请明确说明限制。当前迭代：" + iteration)
                 .user("用户目标：" + run.getGoal() + "\n分类：" + route
                         + "\n本轮计划：" + plan
                         + "\n检索上下文：\n" + retrievedContext + "\n工具观察：\n" + toolResult
-                        + "\n上一轮反思问题：" + (previousIssues == null ? List.of() : previousIssues))
-                .call().content();
+                        + "\n上一轮反思问题：" + (previousIssues == null ? List.of() : previousIssues));
+        if (run.isStreamingEnabled()) {
+            List<String> chunks = prompt.stream().content().collectList().block();
+            return chunks == null ? "" : String.join("", chunks);
+        }
+        return Objects.requireNonNullElse(prompt.call().content(), "");
     }
 }

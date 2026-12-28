@@ -146,3 +146,11 @@ P10 已完成：
 - dry-run 会真实点亮权限检查节点，关闭开关时发布跳过事件
 - live-run 在工具执行前发布权限检查事件，并将权限开关纳入工具门控
 
+
+## P12 已完成
+
+- 前端的记忆、RAG、工具、反思、流式输出和 Top K 参数会随运行请求发送到后端并持久化。
+- 记忆开关开启时使用 Spring AI `MessageChatMemoryAdvisor`，运行事件会真实点亮 `memory` 节点。关闭时发布 `node.skipped`。
+- RAG、工具和反思节点会按对应开关执行或跳过，工具关闭时不会再先点亮再由内部拒绝。
+- 修复 `AgentToolExecutionService` 双构造器导致的 Spring 启动歧义，生产构造器使用 `@Autowired`。
+- 继续复用现有内存 ChatMemory、SimpleVectorStore 和 Docker 中已有的 MySQL、Redis、Elasticsearch，当前不新增基础设施服务。

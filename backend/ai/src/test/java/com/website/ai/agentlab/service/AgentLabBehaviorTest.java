@@ -13,6 +13,7 @@ import com.website.ai.service.ModelConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.task.TaskExecutor;
 
 import java.time.LocalDateTime;
@@ -82,6 +83,18 @@ class AgentLabBehaviorTest {
     }
 
     @Test
+    void springCanCreateToolExecutionServiceWithItsProductionConstructor() {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.getBeanFactory().registerSingleton("objectMapper", new ObjectMapper());
+            context.getBeanFactory().registerSingleton("agentLabTools", new AgentLabTools(mock(AgentRagService.class)));
+            context.register(AgentToolExecutionService.class);
+            context.refresh();
+
+            assertTrue(context.getBean(AgentToolExecutionService.class) != null);
+        }
+    }
+
+    @Test
     void gradesProgressAndKeepsHighestScore() {
         AgentLabLessonProgressRepository repository = mock(AgentLabLessonProgressRepository.class);
         AgentLabProgressService service = new AgentLabProgressService(repository);
@@ -133,6 +146,35 @@ class AgentLabBehaviorTest {
         assertEquals("run.timed_out", events.get(events.size() - 1).getEventType());
         assertEquals(List.of(1L, 2L, 3L, 4L), events.stream()
                 .map(AgentLabEvent::getSequenceNumber).toList());
+    }
+
+    @Test
+    void dryRunPublishesSkippedEventsForDisabledCapabilities() {
+        AgentLabRunRepository runRepository = mock(AgentLabRunRepository.class);
+        AgentLabEventRepository eventRepository = mock(AgentLabEventRepository.class);
+        AgentLabRun run = run(42L, "disabled capabilities");
+        run.setUserId(7L);
+        run.setMemoryEnabled(false);
+        run.setRagEnabled(false);
+        run.setToolsEnabled(false);
+        run.setReflectionEnabled(false);
+        List<AgentLabEvent> events = stubEventRepository(eventRepository);
+        when(runRepository.findByIdAndUserId(42L, 7L)).thenReturn(Optional.of(run));
+        when(runRepository.save(any(AgentLabRun.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AgentLabRunService service = newRunService(runRepository, eventRepository, mock(AgentRagService.class));
+        service.executeAsync(42L, 7L);
+
+        assertTrue(events.stream().anyMatch(event -> "memory".equals(event.getNodeId())
+                && "node.skipped".equals(event.getEventType())));
+        assertTrue(events.stream().anyMatch(event -> "retrieval".equals(event.getNodeId())
+                && "node.skipped".equals(event.getEventType())));
+        assertTrue(events.stream().anyMatch(event -> "tools".equals(event.getNodeId())
+                && "node.skipped".equals(event.getEventType())));
+        assertTrue(events.stream().anyMatch(event -> "reflect".equals(event.getNodeId())
+                && "node.skipped".equals(event.getEventType())));
+        assertTrue(events.stream().noneMatch(event -> "memory".equals(event.getNodeId())
+                && "node.started".equals(event.getEventType())));
     }
 
     @Test

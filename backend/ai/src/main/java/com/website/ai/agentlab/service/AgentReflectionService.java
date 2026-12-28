@@ -33,8 +33,8 @@ public class AgentReflectionService {
     public EvaluationResult evaluate(AgentLabRun run, RouteDecision route, String draft,
                                     ExecutionPlan plan, String toolResult) {
         ModelCredential credential = modelConfigService.resolve(run.getUserId(), run.getModelConfigId());
-        ChatClient client = chatClientFactory.create(credential, 0.0, run.getMaxTokens(),
-                "agent-lab:" + run.getId() + ":reflection");
+        String conversationId = run.isMemoryEnabled() ? "agent-lab:" + run.getId() + ":reflection" : null;
+        ChatClient client = chatClientFactory.create(credential, 0.0, run.getMaxTokens(), conversationId);
         return client.prompt()
                 .system("你是 Agent 实验评估器。只返回 JSON，字段为 score(0-100)、passed、issues(string数组)、shouldRetry。"
                         + "检查请求分类是否使用允许的 taskType 和 riskLevel，并判断是否需要重试。")

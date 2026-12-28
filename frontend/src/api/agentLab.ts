@@ -33,6 +33,13 @@ export interface AgentLabRun {
   maxTokens: number
   maxIterations: number
   timeoutSeconds: number
+  authEnabled: boolean
+  memoryEnabled: boolean
+  ragEnabled: boolean
+  toolsEnabled: boolean
+  reflectionEnabled: boolean
+  streamingEnabled: boolean
+  topK: number
   status: string
   cancelRequested: boolean
   createdAt: string
@@ -70,6 +77,12 @@ export interface AgentLabRunRequest {
   maxIterations: number
   timeoutSeconds: number
   authEnabled: boolean
+  memoryEnabled: boolean
+  ragEnabled: boolean
+  toolsEnabled: boolean
+  reflectionEnabled: boolean
+  streamingEnabled: boolean
+  topK: number
 }
 
 export function getAgentLabCatalog(): Promise<ApiResult<AgentLabLesson[]>> {

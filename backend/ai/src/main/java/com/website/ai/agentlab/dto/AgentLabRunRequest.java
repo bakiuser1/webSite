@@ -16,12 +16,19 @@ public record AgentLabRunRequest(
         @NotNull @Min(128) @Max(8192) Integer maxTokens,
         @NotNull @Min(1) @Max(10) Integer maxIterations,
         @NotNull @Min(1) @Max(120) Integer timeoutSeconds,
-        Boolean authEnabled
+        Boolean authEnabled,
+        Boolean memoryEnabled,
+        Boolean ragEnabled,
+        Boolean toolsEnabled,
+        Boolean reflectionEnabled,
+        Boolean streamingEnabled,
+        @Min(1) @Max(20) Integer topK
 ) {
     public AgentLabRunRequest(String lessonId, String goal, String mode, Long modelConfigId,
                               Double temperature, Integer maxTokens, Integer maxIterations,
                               Integer timeoutSeconds) {
-        this(lessonId, goal, mode, modelConfigId, temperature, maxTokens, maxIterations, timeoutSeconds, true);
+        this(lessonId, goal, mode, modelConfigId, temperature, maxTokens, maxIterations, timeoutSeconds,
+                true, true, true, true, true, true, 3);
     }
 
     public String normalizedMode() {
